@@ -1,16 +1,17 @@
 package com.deepseek.balance.ui
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
+
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -19,7 +20,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -28,7 +31,7 @@ import androidx.compose.ui.unit.IntSize
 import com.kyant.backdrop.highlight.Highlight
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.round
+
 import kotlin.math.sqrt
 
 // 默认值 = 用户在真机上调定并确认的偏好（2026-11-28 固化）；「恢复默认」回到这一套
@@ -48,6 +51,12 @@ data class LiquidGlassTuning(
     val adaptiveEnabled: Boolean = true,
     // 提亮起效亮度（0.55~0.95）：亮度高于此值才做轻微提亮兜底
     val adaptiveThreshold: Float = ADAPTIVE_DEFAULT_BRIGHT_THRESHOLD,
+    // 提亮最大幅度上限（0f~0.5f）：玻璃在极亮背景下的提亮峰值，由「提亮强度」滑块调节
+    val adaptiveBrightnessMax: Float = 0.25f,
+    // 自适应开启时的模糊基准（0f~8f）：独立于关闭自适应时的 blurDp，只影响自适应分支
+    val adaptiveBaseBlurDp: Float = 4.405053f,
+    // 模糊随背景杂乱度的变化幅度（0f~1f）：1f = 完整 0.5~2.5 缩放，0f = 模糊恒等于基准值
+    val adaptiveBlurStrength: Float = 1f,
     // 文字/图标反转点（0.35~0.65）：亮度高于此值用深色字，否则用浅色字
     val textFlipThreshold: Float = ADAPTIVE_DEFAULT_TEXT_FLIP,
 ) {
@@ -119,7 +128,7 @@ internal val LocalBackdropBackgroundLuminance = compositionLocalOf { 0.9f }
  * 两步：
  * 1. 先把壁纸亮度换算成实际观感亮度——加上玻璃提亮（colorControls.brightness），
  *    再叠上白色蒙层（surfaceAlpha）。否则玻璃提亮后该用深字的地方会被判成浅字。
- * 2. 以用户设定的反转点为首选，再按 WCAG 对比度兜底：首选色对比度不足 3:1 时切到另一种。
+ * 2. 以用户设定的反转点为首选；仅当首选色对比度极低（< 1.2，几乎看不清）时才兜底反向。
  */
 internal fun glassContentColor(
     rawLuminance: Float,
@@ -130,9 +139,10 @@ internal fun glassContentColor(
     val brightness = adaptiveGlassResponse(
         luminance = rawLuminance,
         detail = 1f, // 提亮与细节量无关，取 1 不影响结果
-        brightnessStrength = tuning.adaptiveLuminance,
+        brightnessMax = tuning.adaptiveBrightnessMax,
         brightThreshold = tuning.adaptiveThreshold,
         baseBlurDp = tuning.blurDp,
+        blurStrength = tuning.adaptiveBlurStrength,
     ).brightness
     val surfaceAlpha = if (darkTheme) tuning.surfaceAlpha * 2f / 3f else tuning.surfaceAlpha
     val backdrop = effectiveBackdropLuminance(rawLuminance, brightness, surfaceAlpha)
@@ -149,7 +159,7 @@ internal fun effectiveBackdropLuminance(
     return (brightened + (1f - brightened) * surfaceAlpha).coerceIn(0f, 1f)
 }
 
-/** 按对比度选深/浅字：首选由反转点决定，对比度不足 3:1 时反向 */
+/** 按反转点选深/浅字；仅当首选色对比度低于 1.2（几乎看不清）时才兜底反向 */
 internal fun readableContentColor(backdropLuminance: Float, flipThreshold: Float): Color {
     val preferDark = backdropLuminance > flipThreshold
     val primary = if (preferDark) DarkContentReference else LightContentReference
@@ -160,14 +170,46 @@ internal fun readableContentColor(backdropLuminance: Float, flipThreshold: Float
     return if (alternativeContrast > primaryContrast) alternative else primary
 }
 
+// 文字反向光晕：深色字配浅色晕、浅色字配深色晕，使文字在背景局部极值（如小黑点/亮斑）
+// 上也能靠光晕轮廓保持可读——这是单色文字对局部极端背景的唯一通用缓解手段。
+internal const val GLASS_HALO_ALPHA = 0.55f
+internal const val GLASS_HALO_BLUR_RADIUS = 6f
+
+internal fun glassHaloShadow(contentColor: Color): Shadow {
+    val halo = if (contentColor.luminance() < 0.5f) LightContentReference else DarkContentReference
+    return Shadow(
+        color = halo.copy(alpha = GLASS_HALO_ALPHA),
+        offset = Offset.Zero,
+        blurRadius = GLASS_HALO_BLUR_RADIUS,
+    )
+}
+
+internal fun Typography.withGlassHalo(shadow: Shadow): Typography = Typography(
+    displayLarge = displayLarge.copy(shadow = shadow),
+    displayMedium = displayMedium.copy(shadow = shadow),
+    displaySmall = displaySmall.copy(shadow = shadow),
+    headlineLarge = headlineLarge.copy(shadow = shadow),
+    headlineMedium = headlineMedium.copy(shadow = shadow),
+    headlineSmall = headlineSmall.copy(shadow = shadow),
+    titleLarge = titleLarge.copy(shadow = shadow),
+    titleMedium = titleMedium.copy(shadow = shadow),
+    titleSmall = titleSmall.copy(shadow = shadow),
+    bodyLarge = bodyLarge.copy(shadow = shadow),
+    bodyMedium = bodyMedium.copy(shadow = shadow),
+    bodySmall = bodySmall.copy(shadow = shadow),
+    labelLarge = labelLarge.copy(shadow = shadow),
+    labelMedium = labelMedium.copy(shadow = shadow),
+    labelSmall = labelSmall.copy(shadow = shadow),
+)
+
 private fun contrastRatio(foreground: Float, background: Float): Float {
     val lighter = max(foreground, background)
     val darker = min(foreground, background)
     return (lighter + 0.05f) / (darker + 0.05f)
 }
 
-// 小字号文本的可读性下限（WCAG AA 大字号标准；小字标准 4.5 会过于激进）
-private const val MIN_CONTENT_CONTRAST = 3f
+// 对比度兜底下限：仅当首选色对比度低于此值（几乎看不清）才反向，避免压制用户的「文字反转点」
+private const val MIN_CONTENT_CONTRAST = 1.2f
 
 internal fun adaptiveContentColor(
     backgroundLuminance: Float,
@@ -197,7 +239,7 @@ internal fun adaptiveSecondaryContentColor(
 internal data class AdaptiveGlassResponse(
     val brightness: Float,
     val contrast: Float,
-    /** 最终模糊半径（dp）：自适应开启时由细节量在绝对区间内取值，关闭时等于滑块值 */
+    /** 最终模糊半径（dp）：自适应开启时在滑块基准上按细节量温和缩放，关闭时等于滑块值 */
     val blurDp: Float,
 )
 
@@ -209,7 +251,7 @@ private val NeutralGlassResponse = AdaptiveGlassResponse(0f, 1f, 0f)
  * 策略（"可读性优先、质感克制"）：
  * - 模糊：**背景模糊滑块值 × 细节量**。滑块即"最杂乱背景的模糊上限"，纯色/柔和背景自动趋近 0。
  *   模糊不改变平均亮度，是"效果 ÷ 跳变风险"最高的参数。
- * - 提亮：只在极亮背景（> 提亮起效亮度，默认 0.70）出动，最多 +0.08，仅作浅背景兜底。
+ * - 提亮：只在极亮背景（> 提亮起效亮度，默认 0.70）出动，峰值由「提亮强度」滑块（默认 25%）决定，仅作浅背景兜底。
  * - 对比度恒 1（不改）：它是"洗白感"和"多卡不一致"的主要来源。
  * - 暗侧完全不响应，保留深色壁纸下的通透。
  *
@@ -218,22 +260,25 @@ private val NeutralGlassResponse = AdaptiveGlassResponse(0f, 1f, 0f)
 internal fun adaptiveGlassResponse(
     luminance: Float?,
     detail: Float,
-    brightnessStrength: Float,
+    brightnessMax: Float,
     brightThreshold: Float,
     baseBlurDp: Float,
+    blurStrength: Float,
 ): AdaptiveGlassResponse {
     if (luminance == null) return NeutralGlassResponse.copy(blurDp = baseBlurDp)
-    val k = brightnessStrength.coerceIn(0f, 1f)
     val brightness = if (luminance > brightThreshold) {
         val n = ((luminance - brightThreshold) / (1f - brightThreshold)).coerceIn(0f, 1f)
-        // 开平方让中亮区也有可见响应（n² 会让 0.7~0.8 几乎没变化）
-        ADAPTIVE_MAX_BRIGHTNESS * sqrt(n) * k
+        // smoothstep：两端斜率为 0，阈值处从 0 平滑起步，消除 √n 在阈值附近的突跳
+        brightnessMax * (n * n * (3f - 2f * n))
     } else {
         0f
     }
-    // 模糊走绝对区间（与官方 demo 同构）：纯色背景 ADAPTIVE_BLUR_MIN_DP，最杂乱 ADAPTIVE_BLUR_MAX_DP
-    val blurDp = ADAPTIVE_BLUR_MIN_DP +
-        (ADAPTIVE_BLUR_MAX_DP - ADAPTIVE_BLUR_MIN_DP) * detail.coerceIn(0f, 1f)
+    // 模糊以基准值做缩放：纯色背景 ×0.5，最杂乱 ×2.5，基准拉 0 仍不糊；
+    // blurStrength 按比例收窄这段区间（0 = 完全不缩放，1 = 完整幅度）
+    val fullScale = ADAPTIVE_BLUR_MIN_SCALE +
+        (ADAPTIVE_BLUR_MAX_SCALE - ADAPTIVE_BLUR_MIN_SCALE) * detail.coerceIn(0f, 1f)
+    val blurScale = 1f + blurStrength.coerceIn(0f, 1f) * (fullScale - 1f)
+    val blurDp = baseBlurDp * blurScale
     return AdaptiveGlassResponse(
         brightness = brightness,
         contrast = 1f,
@@ -248,10 +293,13 @@ internal const val ADAPTIVE_MIN_TEXT_FLIP = 0.35f
 internal const val ADAPTIVE_MAX_TEXT_FLIP = 0.65f
 internal const val ADAPTIVE_DEFAULT_TEXT_FLIP = 0.50f
 
-private const val ADAPTIVE_MAX_BRIGHTNESS = 0.25f
-// 自适应模糊的绝对区间（dp）：与官方 demo 同构（官方 2~16dp），本项目按性能收紧上限
-internal const val ADAPTIVE_BLUR_MIN_DP = 2f
-internal const val ADAPTIVE_BLUR_MAX_DP = 10f
+
+// 自适应模糊相对基础模糊的缩放倍率：基础模糊是唯一基准（拉 0 = 完全不糊），细节量只在其上放大/收窄
+internal const val ADAPTIVE_BLUR_MIN_SCALE = 0.5f
+internal const val ADAPTIVE_BLUR_MAX_SCALE = 2.5f
+// 亮度/细节平滑追赶时长：目标连续更新时由 animateFloatAsState 从当前显示值追赶，不回跳不量化
+internal const val ADAPTIVE_LUMINANCE_ANIM_MS = 500
+internal const val ADAPTIVE_DETAIL_ANIM_MS = 500
 
 // ============================================================================
 // 玻璃自适应状态：卡片 / 按钮 / 弹窗背板 / 顶栏共用同一套取样与亮度动画，
@@ -260,40 +308,30 @@ internal const val ADAPTIVE_BLUR_MAX_DP = 10f
 
 internal class GlassAdaptiveState internal constructor(
     internal val samplingOrigin: GlassSamplingOrigin?,
-    initialLuminance: Float,
-) {
-    internal val tracker = GlassLuminanceTracker()
-    internal val luminance = Animatable(initialLuminance)
-    // 细节量初值取 1（= 用满滑块模糊）：取样矩形在页面切换/弹窗进出时可能短暂失效，
-    // 若从 0 起步会表现为"模糊突然消失，等下一次布局才回来"。
-    internal val detail = Animatable(1f)
-    internal var initialized = false
-    internal var detailInitialized = false
-}
+    internal val luminance: State<Float>,
+    internal val detail: State<Float>,
+    internal val tracker: GlassLuminanceTracker,
+)
 
 @Composable
 internal fun rememberGlassAdaptiveState(): GlassAdaptiveState {
     val origin = LocalGlassSamplingOrigin.current
     // 首帧兜底用「页面平均亮度」，避免从极端的 0.9/0.1 起步再回弹
     val pageLuminance = LocalBackdropBackgroundLuminance.current
-    val state = remember { GlassAdaptiveState(origin, pageLuminance) }
-    val sample = rememberGlassLuminanceSample(state.tracker)
-    LaunchedEffect(sample?.luminance) {
-        val target = sample?.luminance ?: return@LaunchedEffect
-        if (!state.initialized) {
-            // 第一次拿到真实取样直接落位（新出现的组件不该先按兜底值画一帧再过渡）
-            state.luminance.snapTo(target)
-            state.initialized = true
-        } else {
-            state.luminance.animateTo(target, tween(durationMillis = 400))
-        }
-    }
-    LaunchedEffect(sample?.detail) {
-        val target = sample?.detail ?: return@LaunchedEffect
-        state.detailInitialized = true
-        state.detail.animateTo(target, tween(durationMillis = 400))
-    }
-    return state
+    val tracker = remember { GlassLuminanceTracker() }
+    val sample = rememberGlassLuminanceSample(tracker)
+    // 去量化 + animateFloatAsState：目标连续更新时从当前显示值平滑追赶，不回跳、不重启瞬跳
+    val luminance = animateFloatAsState(
+        targetValue = sample?.luminance ?: pageLuminance,
+        animationSpec = tween(durationMillis = ADAPTIVE_LUMINANCE_ANIM_MS),
+        label = "glassAdaptiveLuminance",
+    )
+    val detail = animateFloatAsState(
+        targetValue = sample?.detail ?: 1f,
+        animationSpec = tween(durationMillis = ADAPTIVE_DETAIL_ANIM_MS),
+        label = "glassAdaptiveDetail",
+    )
+    return remember(origin) { GlassAdaptiveState(origin, luminance, detail, tracker) }
 }
 
 /** 挂到玻璃组件本体上：按页面坐标记录取样矩形（排除整页滑动位移）。 */
@@ -312,11 +350,11 @@ internal fun GlassAdaptiveState.response(tuning: LiquidGlassTuning): AdaptiveGla
     } else {
         adaptiveGlassResponse(
             luminance = luminance.value,
-            // 尚未取到有效细节量时取中值，避免"模糊整个消失"
-            detail = if (detailInitialized) detail.value else 0.5f,
-            brightnessStrength = tuning.adaptiveLuminance,
+            detail = detail.value,
+            brightnessMax = tuning.adaptiveBrightnessMax,
             brightThreshold = tuning.adaptiveThreshold,
-            baseBlurDp = tuning.blurDp,
+            baseBlurDp = tuning.adaptiveBaseBlurDp,
+            blurStrength = tuning.adaptiveBlurStrength,
         )
     }
 
@@ -339,11 +377,7 @@ internal fun rememberGlassLuminanceSample(luminanceTracker: GlassLuminanceTracke
             rightFraction = bounds.right / width,
             bottomFraction = bounds.bottom / height,
         )
-        LuminanceSample(
-            luminance = round(raw.luminance * 10f) / 10f,
-            chroma = round(raw.chroma * 10f) / 10f,
-            detail = round(raw.detail * 10f) / 10f,
-        )
+        LuminanceSample(raw.luminance, raw.chroma, raw.detail)
     }
 }
 
@@ -426,7 +460,7 @@ internal fun GlobalAdaptiveGlassTheme(
             onError = adaptiveOnError,
         ),
         shapes = MaterialTheme.shapes,
-        typography = MaterialTheme.typography,
+        typography = MaterialTheme.typography.withGlassHalo(glassHaloShadow(primaryContentColor)),
         motionScheme = MaterialTheme.motionScheme,
     ) {
         CompositionLocalProvider(

@@ -100,7 +100,7 @@ internal fun LiquidCard(
             onBackground = contentColor,
         ),
         shapes = MaterialTheme.shapes,
-        typography = MaterialTheme.typography,
+        typography = MaterialTheme.typography.withGlassHalo(glassHaloShadow(contentColor)),
         motionScheme = MaterialTheme.motionScheme,
     ) {
         CompositionLocalProvider(

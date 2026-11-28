@@ -290,11 +290,37 @@ private fun GlassLabControlPanel(
                         GlassLabDivider()
                         if (tuning.adaptiveEnabled) {
                             Text(
-                                text = "背景模糊由「亮度自适应」接管（2~10dp，随背景杂乱度变化）\n" +
+                                text = "背景模糊由「亮度自适应」接管（基础模糊 ×0.5~2.5，随背景杂乱度变化，幅度由下方强度控制）\n" +
                                     "关闭自适应后可手动调节",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = liquidSecondaryContentColor(),
                                 modifier = Modifier.padding(horizontal = UiSpacing.Lg, vertical = UiSpacing.Md),
+                            )
+                            GlassSlider(
+                                label = "基础模糊",
+                                hint = "自适应下的模糊基准值，强度滑块在此基础上按 ×0.5~2.5 缩放",
+                                value = tuning.adaptiveBaseBlurDp,
+                                valueRange = 0f..8f,
+                                unit = "dp",
+                                onChange = { onTuningChange(tuning.copy(adaptiveBaseBlurDp = it)) },
+                                onValueChangeFinished = {
+                                    onTuningCommit(tuning.copy(adaptiveBaseBlurDp = it))
+                                },
+                                modifier = Modifier.padding(horizontal = UiSpacing.Lg, vertical = UiSpacing.Md),
+                                framed = false,
+                            )
+                            GlassSlider(
+                                label = "模糊自适应强度",
+                                hint = "背景杂乱度的模糊缩放幅度：100% 为完整 ×0.5~2.5，0% 则模糊恒等于基准值",
+                                value = tuning.adaptiveBlurStrength,
+                                valueRange = 0f..1f,
+                                unit = "%",
+                                onChange = { onTuningChange(tuning.copy(adaptiveBlurStrength = it)) },
+                                onValueChangeFinished = {
+                                    onTuningCommit(tuning.copy(adaptiveBlurStrength = it))
+                                },
+                                modifier = Modifier.padding(horizontal = UiSpacing.Lg, vertical = UiSpacing.Md),
+                                framed = false,
                             )
                         } else {
                             GlassSlider(
@@ -371,8 +397,21 @@ private fun GlassLabControlPanel(
                         )
                         if (tuning.adaptiveEnabled) {
                             GlassSlider(
+                                label = "提亮强度",
+                                hint = "玻璃在极亮背景下的提亮峰值（0% 完全不提亮）",
+                                value = tuning.adaptiveBrightnessMax,
+                                valueRange = 0f..0.5f,
+                                unit = "%",
+                                onChange = { onTuningChange(tuning.copy(adaptiveBrightnessMax = it)) },
+                                onValueChangeFinished = {
+                                    onTuningCommit(tuning.copy(adaptiveBrightnessMax = it))
+                                },
+                                modifier = Modifier.padding(horizontal = UiSpacing.Lg, vertical = UiSpacing.Md),
+                                framed = false,
+                            )
+                            GlassSlider(
                                 label = "提亮起效亮度",
-                                hint = "亮度高于此值才做极轻微提亮（最多 +8%），作为浅色背景兜底",
+                                hint = "亮度高于此值才做极轻微提亮，作为浅色背景兜底",
                                 value = tuning.adaptiveThreshold,
                                 valueRange = ADAPTIVE_MIN_BRIGHT_THRESHOLD..ADAPTIVE_MAX_BRIGHT_THRESHOLD,
                                 unit = "",

@@ -453,6 +453,24 @@ private fun BalanceAppContent(
                     ADAPTIVE_MIN_BRIGHT_THRESHOLD,
                     ADAPTIVE_MAX_BRIGHT_THRESHOLD,
                 ),
+                adaptiveBrightnessMax = prefs.getGlassFloat(
+                    "liquid_glass_adaptive_brightness_max",
+                    defaults.adaptiveBrightnessMax,
+                    0f,
+                    0.5f,
+                ),
+                adaptiveBaseBlurDp = prefs.getGlassFloat(
+                    "liquid_glass_adaptive_base_blur",
+                    defaults.adaptiveBaseBlurDp,
+                    0f,
+                    8f,
+                ),
+                adaptiveBlurStrength = prefs.getGlassFloat(
+                    "liquid_glass_adaptive_blur_strength",
+                    defaults.adaptiveBlurStrength,
+                    0f,
+                    1f,
+                ),
                 textFlipThreshold = prefs.getGlassFloat(
                     "liquid_glass_text_flip",
                     defaults.textFlipThreshold,
@@ -934,6 +952,9 @@ private fun persistLiquidGlassTuning(
         .putFloat("liquid_glass_adaptive", tuning.adaptiveLuminance)
         .putBoolean("liquid_glass_adaptive_enabled", tuning.adaptiveEnabled)
         .putFloat("liquid_glass_adaptive_bright_threshold", tuning.adaptiveThreshold)
+        .putFloat("liquid_glass_adaptive_brightness_max", tuning.adaptiveBrightnessMax)
+        .putFloat("liquid_glass_adaptive_base_blur", tuning.adaptiveBaseBlurDp)
+        .putFloat("liquid_glass_adaptive_blur_strength", tuning.adaptiveBlurStrength)
         .putFloat("liquid_glass_text_flip", tuning.textFlipThreshold)
         .apply()
 }

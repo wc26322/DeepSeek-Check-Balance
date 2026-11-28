@@ -61,6 +61,7 @@ import com.deepseek.balance.ui.rememberBackgroundBitmap
 import com.deepseek.balance.ui.BottomTabs
 import com.deepseek.balance.ui.NavGlassTuning
 import com.deepseek.balance.ui.LiquidGlassTuning
+import com.deepseek.balance.ui.GlassTextColorMode
 import com.deepseek.balance.ui.LocalLiquidCardBackdrop
 import com.deepseek.balance.ui.LocalLiquidGlassTuning
 import com.deepseek.balance.ui.LocalLiquidGlassTuningState
@@ -477,6 +478,9 @@ private fun BalanceAppContent(
                     ADAPTIVE_MIN_TEXT_FLIP,
                     ADAPTIVE_MAX_TEXT_FLIP,
                 ),
+                textColorMode = GlassTextColorMode.entries.getOrElse(
+                    prefs.getInt("liquid_glass_text_color_mode", defaults.textColorMode.ordinal),
+                ) { GlassTextColorMode.FOLLOW_SYSTEM },
             )
         )
     }
@@ -956,6 +960,7 @@ private fun persistLiquidGlassTuning(
         .putFloat("liquid_glass_adaptive_base_blur", tuning.adaptiveBaseBlurDp)
         .putFloat("liquid_glass_adaptive_blur_strength", tuning.adaptiveBlurStrength)
         .putFloat("liquid_glass_text_flip", tuning.textFlipThreshold)
+        .putInt("liquid_glass_text_color_mode", tuning.textColorMode.ordinal)
         .apply()
 }
 

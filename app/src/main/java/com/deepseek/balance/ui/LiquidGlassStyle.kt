@@ -34,6 +34,9 @@ import kotlin.math.min
 
 import kotlin.math.sqrt
 
+// 关闭亮度自适应时的玻璃文字颜色来源：跟随系统主题（现状）/ 固定深色字 / 固定浅色字
+enum class GlassTextColorMode { FOLLOW_SYSTEM, DARK, LIGHT }
+
 // 默认值 = 用户在真机上调定并确认的偏好（2026-11-28 固化）；「恢复默认」回到这一套
 @Immutable
 data class LiquidGlassTuning(
@@ -59,6 +62,8 @@ data class LiquidGlassTuning(
     val adaptiveBlurStrength: Float = 1f,
     // 文字/图标反转点（0.35~0.65）：亮度高于此值用深色字，否则用浅色字
     val textFlipThreshold: Float = ADAPTIVE_DEFAULT_TEXT_FLIP,
+    // 关闭自适应时的文字颜色模式；自适应开启时该字段不参与计算（由背景亮度决定）
+    val textColorMode: GlassTextColorMode = GlassTextColorMode.FOLLOW_SYSTEM,
 ) {
     companion object {
         fun officialClear() = LiquidGlassTuning(
@@ -135,7 +140,7 @@ internal fun glassContentColor(
     tuning: LiquidGlassTuning,
     darkTheme: Boolean,
 ): Color {
-    if (!tuning.adaptiveEnabled) return themeContentColor(darkTheme)
+    if (!tuning.adaptiveEnabled) return themeContentColor(darkTheme, tuning.textColorMode)
     val brightness = adaptiveGlassResponse(
         luminance = rawLuminance,
         detail = 1f, // 提亮与细节量无关，取 1 不影响结果
@@ -217,8 +222,11 @@ internal fun adaptiveContentColor(
 ): Color = if (backgroundLuminance > flipThreshold) DarkContentReference else LightContentReference
 
 /** 关闭亮度自适应时使用的固定内容色：跟随应用主题，不跟随背景 */
-internal fun themeContentColor(darkTheme: Boolean): Color =
-    if (darkTheme) LightContentReference else DarkContentReference
+internal fun themeContentColor(darkTheme: Boolean, mode: GlassTextColorMode): Color = when (mode) {
+    GlassTextColorMode.DARK -> DarkContentReference
+    GlassTextColorMode.LIGHT -> LightContentReference
+    GlassTextColorMode.FOLLOW_SYSTEM -> if (darkTheme) LightContentReference else DarkContentReference
+}
 
 internal fun adaptiveSecondaryContentColor(
     backgroundLuminance: Float,

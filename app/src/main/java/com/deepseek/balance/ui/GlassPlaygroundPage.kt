@@ -26,11 +26,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -395,6 +400,14 @@ private fun GlassLabControlPanel(
                             checked = tuning.adaptiveEnabled,
                             onCheckedChange = { onTuningCommit(tuning.copy(adaptiveEnabled = it)) },
                         )
+                        GlassLabDivider()
+                        GlassLabTextColorModeRow(
+                            mode = tuning.textColorMode,
+                            onSelected = { mode ->
+                                onTuningChange(tuning.copy(textColorMode = mode))
+                                onTuningCommit(tuning.copy(textColorMode = mode))
+                            },
+                        )
                         if (tuning.adaptiveEnabled) {
                             GlassSlider(
                                 label = "提亮强度",
@@ -609,5 +622,65 @@ private fun GlassLabToggle(
             selected = { checked },
             onSelect = onCheckedChange,
         )
+    }
+}
+private val GLASS_TEXT_COLOR_MODE_LABELS = mapOf(
+    GlassTextColorMode.FOLLOW_SYSTEM to "跟随系统",
+    GlassTextColorMode.DARK to "深色字",
+    GlassTextColorMode.LIGHT to "浅色字",
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GlassLabTextColorModeRow(
+    mode: GlassTextColorMode,
+    onSelected: (GlassTextColorMode) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = UiSpacing.Lg, vertical = UiSpacing.Md),
+    ) {
+        Text("文字颜色", fontSize = 15.sp)
+        Spacer(modifier = Modifier.height(UiSpacing.Xs))
+        Text(
+            text = "关闭亮度自适应时生效，自适应开启时文字由背景亮度决定",
+            style = MaterialTheme.typography.bodySmall,
+            color = liquidSecondaryContentColor(),
+        )
+        Spacer(modifier = Modifier.height(UiSpacing.Sm))
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            OutlinedTextField(
+                value = GLASS_TEXT_COLOR_MODE_LABELS.getValue(mode),
+                onValueChange = {},
+                readOnly = true,
+                singleLine = true,
+                modifier = Modifier
+                    .menuAnchor()
+                    .fillMaxWidth(),
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                shape = MaterialTheme.shapes.medium,
+                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+            )
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+            ) {
+                GlassTextColorMode.entries.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(GLASS_TEXT_COLOR_MODE_LABELS.getValue(option)) },
+                        onClick = {
+                            expanded = false
+                            onSelected(option)
+                        },
+                    )
+                }
+            }
+        }
     }
 }

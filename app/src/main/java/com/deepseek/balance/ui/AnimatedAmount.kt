@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,10 +25,19 @@ internal fun AnimatedAmount(
     modifier: Modifier = Modifier,
     durationMs: Int = 700,
 ) {
-    val animatable = remember { Animatable(0f) }
+    // 初值直接用当前 target（冷启动时是上次查询的缓存值），首帧不显示 0
+    val animatable = remember { Animatable(target.toFloat()) }
+    // 首次组合只对齐到当前值，不播「0 → 值」；只有 restartKey 变化（真实刷新）才滚动，
+    // 否则冷启动会先滚到缓存值、刷新后再滚一次（用户反馈「滚两次」）
+    val firstAppearance = remember { mutableStateOf(true) }
     LaunchedEffect(restartKey) {
-        animatable.snapTo(0f)
-        animatable.animateTo(target.toFloat(), animationSpec = tween(durationMs))
+        if (firstAppearance.value) {
+            firstAppearance.value = false
+            animatable.snapTo(target.toFloat())
+        } else {
+            animatable.snapTo(0f)
+            animatable.animateTo(target.toFloat(), animationSpec = tween(durationMs))
+        }
     }
     GlassText(
         text = String.format(Locale.US, "%.2f", animatable.value),

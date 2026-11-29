@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
+import kotlin.math.abs
 
 /**
  * 玻璃文字描边配置：在字形轮廓外侧画一圈实色描边（不是模糊阴影），
@@ -136,11 +138,15 @@ fun GlassText(
 ) {
     val outlineBaseDp = LocalGlassOutlineWidth.current
     val scopedOutlineColor = LocalGlassOutlineColor.current
+    val scopeContentColor = LocalContentColor.current
     val textColor = resolvedTextColor(color, style)
     val outline = outlineBaseDp?.let { base ->
         val width = scaledOutlineWidth(base.value, fontSize, style)
-        // 优先用作用域下发的描边色（与文字色同进度）；无作用域时按文字色即时推导
-        scopedOutlineColor?.let { GlassTextOutline(it, width.dp) }
+        // 作用域描边只在与作用域文字色同源时可用；若调用方显式传入明显不同的颜色
+        // （典型错误：在 LiquidCard 外读 LocalContentColor 再传进来），作用域描边可能与
+        // 实际文字色同极性，拼出「黑字 + 黑边」；此时按实际文字色推导兜底。
+        val sameSource = abs(textColor.luminance() - scopeContentColor.luminance()) < 0.25f
+        scopedOutlineColor?.takeIf { sameSource }?.let { GlassTextOutline(it, width.dp) }
             ?: glassTextOutline(textColor, width)
     }
     val holder = remember { TextLayoutHolder() }
@@ -200,11 +206,15 @@ fun GlassText(
 ) {
     val outlineBaseDp = LocalGlassOutlineWidth.current
     val scopedOutlineColor = LocalGlassOutlineColor.current
+    val scopeContentColor = LocalContentColor.current
     val textColor = resolvedTextColor(color, style)
     val outline = outlineBaseDp?.let { base ->
         val width = scaledOutlineWidth(base.value, fontSize, style)
-        // 优先用作用域下发的描边色（与文字色同进度）；无作用域时按文字色即时推导
-        scopedOutlineColor?.let { GlassTextOutline(it, width.dp) }
+        // 作用域描边只在与作用域文字色同源时可用；若调用方显式传入明显不同的颜色
+        // （典型错误：在 LiquidCard 外读 LocalContentColor 再传进来），作用域描边可能与
+        // 实际文字色同极性，拼出「黑字 + 黑边」；此时按实际文字色推导兜底。
+        val sameSource = abs(textColor.luminance() - scopeContentColor.luminance()) < 0.25f
+        scopedOutlineColor?.takeIf { sameSource }?.let { GlassTextOutline(it, width.dp) }
             ?: glassTextOutline(textColor, width)
     }
     val holder = remember { TextLayoutHolder() }

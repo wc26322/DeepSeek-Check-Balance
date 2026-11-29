@@ -322,11 +322,12 @@ internal fun SettingsActionButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
 ) {
-    val contentColor = LocalContentColor.current
     LiquidButton(
         onClick = onClick,
         modifier = modifier,
     ) {
+        // 在 LiquidButton 作用域内取色，保证文字与描边同源（同 BalanceCard 的坑）
+        val contentColor = LocalContentColor.current
         Box(modifier = Modifier.fillMaxWidth()) {
             GlassText(
                 text = text,
@@ -1142,15 +1143,22 @@ private fun GlassSliderContent(
                     Spacer(modifier = Modifier.width(2.dp))
                     InfoTip(description = hint, title = label)
                 }
-                // 实时数值：百分比 / 倍率 / 按量程决定小数位（量程 ≤1 的刻度必然带小数，
-                // 不能用 roundToInt 显示，否则 0.55、0.70 会都显示成 "1"）
+                // 实时数值：按量程决定小数位，保证拖动时数值连续变化。
+                // 旧实现「量程 ≤1 才两位小数，其余 roundToInt」会把 0.35dp 的描边显示成 0，
+                // 拖动大半段数字都不动；参数本身是连续 Float，显示不应取整。
                 GlassText(
-                    when {
-                        unit == "%" -> "${(value * 100).roundToInt()}%"
-                        unit == "x" -> "%.2f x".format(java.util.Locale.US, value)
-                        valueRange.endInclusive - valueRange.start <= 1f ->
-                            "%.2f %s".format(java.util.Locale.US, value, unit).trim()
-                        else -> "${value.roundToInt()} $unit"
+                    run {
+                        val span = valueRange.endInclusive - valueRange.start
+                        when {
+                            unit == "%" -> {
+                                val pct = value * 100f
+                                if (span * 100f <= 5f) "%.2f%%".format(java.util.Locale.US, pct)
+                                else "%.1f%%".format(java.util.Locale.US, pct)
+                            }
+                            unit == "x" -> "%.2f x".format(java.util.Locale.US, value)
+                            span <= 5f -> "%.2f %s".format(java.util.Locale.US, value, unit).trim()
+                            else -> "%.1f %s".format(java.util.Locale.US, value, unit).trim()
+                        }
                     },
                     fontSize = 13.sp,
                     fontFamily = FontFamily.Monospace,

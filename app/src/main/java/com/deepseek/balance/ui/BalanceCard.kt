@@ -28,10 +28,13 @@ internal fun BalanceCard(
 ) {
     val totalAmount = totalBalance.toDoubleOrNull() ?: 0.0
     val grantedAmount = grantedBalance.toDoubleOrNull() ?: 0.0
-    val contentColor = LocalContentColor.current
 
     // 外部间距由 MainScreen 统一控制，卡片自身不再携带外部 Spacer
     LiquidCard(modifier = Modifier.fillMaxWidth()) {
+        // 必须在 LiquidCard 作用域内取色：与 LocalGlassOutlineColor 同源。
+        // 若在卡片外读取，拿到的是全局壁纸亮度算出的色，卡片滑到明暗不同的区域时
+        // 会拼出「黑字 + 黑边」（2026-11-30 复现）。
+        val contentColor = LocalContentColor.current
         Column(
             modifier = Modifier
                 .testTag("home:balanceCard:content")

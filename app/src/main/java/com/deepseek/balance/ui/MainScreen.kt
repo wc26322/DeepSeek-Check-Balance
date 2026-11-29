@@ -60,6 +60,7 @@ fun MainScreen(
     settingsVisible: Boolean = false,
     refreshCount: Int = 0,
     dataUpdatedTick: Int = 0,
+    balanceLoading: Boolean = false,
 ) {
     val scrollState = rememberScrollState()
     val hasKey = apiKey.isNotBlank()
@@ -96,6 +97,9 @@ fun MainScreen(
 
     val backgroundLuminance = LocalBackdropBackgroundLuminance.current
     val (statusText, statusColor) = when {
+        // 冷启动先用缓存/占位渲染卡片，本次会话尚未拿到真实余额时标注「加载中」
+        balanceLoading ->
+            "加载中" to (if (backgroundLuminance > 0.5f) Color(0xFF5F5F5F) else Color(0xFFB0B0B0))
         result?.isAvailable != true ->
             "余额不足" to (if (backgroundLuminance > 0.5f) Color(0xFFC62828) else Color(0xFFFF6666))
         alertEnabled && totalAmount < alertThreshold ->

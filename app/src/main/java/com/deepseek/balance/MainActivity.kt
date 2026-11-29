@@ -518,15 +518,22 @@ private fun BalanceAppContent(
     // 数据
     var isLoading by remember { mutableStateOf(false) }
     var result by remember {
-        // 有 API Key 的冷启动：先显示 0 余额占位卡片（不闪空状态提示），
-        // 自动刷新完成后更新为新数据；无 API Key 时不显示，由 EmptyState 引导去设置
+        // 有任一凭证（API Key / 网页令牌）时首帧就渲染余额卡框架，不等接口返回：
+        // 优先沿用上次成功查询的缓存（与桌面小组件同一份），无缓存则用 0 占位。
+        // 两条凭证都没有时不渲染，由 EmptyState 引导去设置。
         val hasKey = !(prefs.getString("api_key", "") ?: "").isBlank()
+        val hasToken = !(prefs.getString("web_token", "") ?: "").isBlank()
         val initial: com.deepseek.balance.model.BalanceResponse? =
-            if (hasKey) {
+            if (hasKey || hasToken) {
                 com.deepseek.balance.model.BalanceResponse(
-                    isAvailable = true,
+                    isAvailable = prefs.getBoolean(BalanceWidgetProvider.KEY_AVAILABLE, true),
                     balanceInfos = listOf(
-                        com.deepseek.balance.model.BalanceInfo("CNY", "0.00", "0.00", "0.00"),
+                        com.deepseek.balance.model.BalanceInfo(
+                            currency = "CNY",
+                            totalBalance = prefs.getString(BalanceWidgetProvider.KEY_BALANCE, null) ?: "0.00",
+                            grantedBalance = prefs.getString(BalanceWidgetProvider.KEY_GRANTED, "0.00") ?: "0.00",
+                            toppedUpBalance = prefs.getString(BalanceWidgetProvider.KEY_TOPPED_UP, "0.00") ?: "0.00",
+                        ),
                     ),
                 )
             } else {
@@ -534,6 +541,8 @@ private fun BalanceAppContent(
             }
         mutableStateOf(initial)
     }
+    // 本次会话是否已拿到真实余额；false 时界面显示缓存/占位并标注「加载中」
+    var balanceLoaded by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var lastQueryTime by remember { mutableStateOf<String?>(null) }
 
@@ -633,6 +642,7 @@ private fun BalanceAppContent(
                 val prev = result?.balanceInfos?.find { it.currency == "CNY" }?.totalBalance
                 val new = balanceResp!!.balanceInfos.find { it.currency == "CNY" }?.totalBalance
                 result = balanceResp
+                balanceLoaded = true
                 if (prev != new) saveWidgetData(prefs, balanceResp!!)
             }
             if (balanceErr != null && showErrors) errorMessage = balanceErr
@@ -795,6 +805,7 @@ private fun BalanceAppContent(
                             settingsVisible = showSettings,
                             refreshCount = refreshCount,
                             dataUpdatedTick = dataUpdatedTick,
+                            balanceLoading = !balanceLoaded,
                         )
                     }
                 }

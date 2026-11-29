@@ -1,4 +1,4 @@
-package com.deepseek.balance.ui
+﻿package com.deepseek.balance.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -18,14 +18,14 @@ internal fun BalanceLine(
     color: Color,
 ) {
     Column {
-        Text(
+        GlassText(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = color.copy(alpha = 0.65f),
         )
         Spacer(modifier = Modifier.height(4.dp))
         Row {
-            Text(
+            GlassText(
                 text = symbol,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontWeight = FontWeight.Medium,

@@ -1,4 +1,4 @@
-package com.deepseek.balance.ui
+﻿package com.deepseek.balance.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -178,27 +178,27 @@ private fun NoTokenHint(onSettingsClick: () -> Unit) {
             modifier = Modifier.padding(UiSpacing.Xl),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
+            GlassText(
                 text = "用量明细需要「网页令牌」",
                 style = MaterialTheme.typography.titleSmall,
                 color = LocalContentColor.current,
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
+            GlassText(
                 text = "余额来自 API Key；但累计消费 / 请求数 / Tokens / 按模型 / 按 Key 等用量数据来自网页后台，需要用网页令牌鉴权。",
                 style = MaterialTheme.typography.bodySmall,
                 color = liquidSecondaryContentColor(),
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(12.dp))
-            TextButton(onClick = onSettingsClick) {
+            TextButton(onClick = onSettingsClick, colors = glassTextButtonColors()) {
                 Icon(
                     Icons.Default.Settings,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("前往设置填写网页令牌")
+                GlassText("前往设置填写网页令牌")
             }
         }
     }
@@ -213,27 +213,27 @@ private fun TokenExpiredHint(onReLoginClick: () -> Unit) {
             modifier = Modifier.padding(UiSpacing.Xl),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
+            GlassText(
                 text = "网页令牌已失效",
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.error,
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
+            GlassText(
                 text = "用量数据来自网页后台，令牌过期后无法继续更新。请重新登录以恢复用量查询。",
                 style = MaterialTheme.typography.bodySmall,
                 color = liquidSecondaryContentColor(),
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(12.dp))
-            TextButton(onClick = onReLoginClick) {
+            TextButton(onClick = onReLoginClick, colors = glassTextButtonColors()) {
                 Icon(
                     Icons.Default.Refresh,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("重新登录")
+                GlassText("重新登录")
             }
         }
     }
@@ -248,7 +248,7 @@ private fun UsageOverviewCard(usage: UsageData) {
     ) {
         Column(modifier = Modifier.padding(UiSpacing.Xl)) {
             val backgroundLuminance = LocalBackdropBackgroundLuminance.current
-            Text(
+            GlassText(
                 text = "用量概览",
                 modifier = Modifier.testTag("home:usageOverview:first"),
                 style = MaterialTheme.typography.titleSmall,
@@ -260,7 +260,7 @@ private fun UsageOverviewCard(usage: UsageData) {
                 // 注意：消费金额来自 get_user_summary.total_costs，是全部历史累计，不是 30 天
                 label = "累计消费金额",
                 value = formatMoney(usage.totalCostCny),
-                color = MaterialTheme.colorScheme.primary,
+                color = LocalContentColor.current,
             )
             Spacer(modifier = Modifier.height(12.dp))
             OverviewBar(
@@ -294,19 +294,19 @@ private fun OverviewBar(label: String, value: String, color: Color, modifier: Mo
                 .background(color),
         )
         Spacer(modifier = Modifier.width(10.dp))
-        Text(
+        GlassText(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = liquidSecondaryContentColor(),
             modifier = Modifier.weight(1f),
         )
-        Text(
+        GlassText(
             text = value,
             style = MaterialTheme.typography.titleMedium.copy(
                 fontWeight = FontWeight.Bold,
                 fontFeatureSettings = "tnum",
             ),
-            color = MaterialTheme.colorScheme.primary,
+            color = LocalContentColor.current,
             textAlign = TextAlign.End,
             maxLines = 1,
         )
@@ -344,7 +344,7 @@ private fun UsageListCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                 }
-                Text(
+                GlassText(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
                     color = LocalContentColor.current,
@@ -360,17 +360,17 @@ private fun UsageListCard(
                     )
                 }
                 Column {
-                    Text(
+                    GlassText(
                         text = row.primary,
                         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                         color = LocalContentColor.current,
                     )
                     if (!row.secondary.isNullOrBlank()) {
                         Spacer(modifier = Modifier.height(2.dp))
-                        Text(
+                        GlassText(
                             text = row.secondary,
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                            color = liquidSecondaryContentColor().copy(alpha = 0.7f),
+                            color = liquidSecondaryContentColor(),
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
@@ -397,12 +397,12 @@ private fun TokensRow(value: String) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
+        GlassText(
             text = "Tokens",
             style = MaterialTheme.typography.labelMedium,
             color = liquidSecondaryContentColor(),
         )
-        Text(
+        GlassText(
             text = value,
             style = MaterialTheme.typography.labelLarge.copy(
                 fontWeight = FontWeight.Medium,
@@ -423,13 +423,13 @@ private fun StatChip(label: String, value: String) {
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            GlassText(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = liquidSecondaryContentColor(),
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text(
+            GlassText(
                 text = value,
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontWeight = FontWeight.Medium,
@@ -557,13 +557,13 @@ private fun DailyUsageCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(UiSpacing.Xl)) {
-            Text(
+            GlassText(
                 text = "每日用量",
                 style = MaterialTheme.typography.titleSmall,
                 color = LocalContentColor.current,
             )
             Spacer(modifier = Modifier.height(2.dp))
-            Text(
+            GlassText(
                 text = "所有日期均按 UTC+0 时间显示",
                 style = MaterialTheme.typography.labelSmall,
                 color = liquidSecondaryContentColor(),
@@ -716,7 +716,7 @@ private fun DailyUsageCard(
                     )
                 }
             } else if (dimension == DailyDimension.Custom || dimension == DailyDimension.ThisMonth || dimension == DailyDimension.LastMonth) {
-                Text(
+                GlassText(
                     text = if (loadFailed)
                         "加载失败，请检查网页令牌是否有效"
                     else
@@ -769,12 +769,12 @@ private fun CompactDropdownAnchor(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                GlassText(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = liquidSecondaryContentColor().copy(alpha = 0.8f),
+                    color = liquidSecondaryContentColor(),
                 )
-                Text(
+                GlassText(
                     text = value,
                     style = MaterialTheme.typography.bodySmall,
                     color = LocalContentColor.current,
@@ -815,7 +815,7 @@ private fun CandyDropdownMenuItem(
             textColor = if (selected) primary else LocalContentColor.current,
         ),
         text = {
-            Text(
+            GlassText(
                 text = text,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
@@ -869,7 +869,7 @@ private fun CustomRangePicker(
             tonalElevation = 6.dp,
         ) {
             Column(modifier = Modifier.padding(UiSpacing.Xl)) {
-                Text(
+                GlassText(
                     text = "选择日期范围",
                     style = MaterialTheme.typography.titleSmall,
                     color = LocalContentColor.current,
@@ -887,7 +887,7 @@ private fun CustomRangePicker(
                     onClick = { picking = 2 },
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                Text(
+                GlassText(
                     text = when {
                         days == null -> "请选择开始和结束日期"
                         valid -> "间隔 $days 天（最多 31 天）"
@@ -903,11 +903,11 @@ private fun CustomRangePicker(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    TextButton(onClick = onDismiss) { Text("取消") }
+                    TextButton(onClick = onDismiss) { GlassText("取消") }
                     TextButton(
                         enabled = valid && start != null && end != null,
                         onClick = { if (start != null && end != null) onConfirm(start, end) },
-                    ) { Text("确定") }
+                    ) { GlassText("确定") }
                 }
             }
         }
@@ -964,16 +964,16 @@ private fun DateField(label: String, value: String, onClick: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    GlassText(
                         text = label,
                         style = MaterialTheme.typography.labelSmall,
-                        color = liquidSecondaryContentColor().copy(alpha = 0.8f),
+                        color = liquidSecondaryContentColor(),
                     )
-                    Text(
+                    GlassText(
                         text = value.ifEmpty { "请选择" },
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (value.isEmpty())
-                            liquidSecondaryContentColor().copy(alpha = 0.6f)
+                            liquidSecondaryContentColor()
                         else
                             LocalContentColor.current,
                     )
@@ -1045,10 +1045,10 @@ private fun SingleDateDialog(
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    TextButton(onClick = onDismiss) { Text("取消") }
+                    TextButton(onClick = onDismiss) { GlassText("取消") }
                     TextButton(
                         onClick = { state.selectedDateMillis?.let(onPick) ?: onDismiss() },
-                    ) { Text("确定") }
+                    ) { GlassText("确定") }
                 }
             }
         }
@@ -1065,7 +1065,7 @@ private fun LegendItem(color: Color, label: String) {
                 .background(color),
         )
         Spacer(modifier = Modifier.width(5.dp))
-        Text(
+        GlassText(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = liquidSecondaryContentColor(),
@@ -1083,7 +1083,12 @@ private fun DailyColumnChart(
     progress: Float = 1f,
 ) {
     val gridColor = MaterialTheme.colorScheme.outlineVariant
-    val labelColor = liquidSecondaryContentColor()
+    // Canvas 文本与 GlassText 对齐：不透明内容色 + 反色描边（先描后填）
+    val labelColor = LocalContentColor.current
+    val labelOutline = glassTextOutline(
+        labelColor,
+        LocalLiquidGlassTuning.current.textOutlineWidthDp,
+    )
 
     // 点击反馈：被点击柱子短暂放大（按压感），press 动画 1→0 恢复
     val scope = rememberCoroutineScope()
@@ -1185,21 +1190,30 @@ private fun DailyColumnChart(
             color = labelColor.toArgb()
             textSize = 10.sp.toPx()
         }
+        val outlinePaint = labelOutline?.let { outline ->
+            android.graphics.Paint().apply {
+                isAntiAlias = true
+                color = outline.color.toArgb()
+                textSize = 10.sp.toPx()
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = outline.width.toPx() * 2f
+                strokeJoin = android.graphics.Paint.Join.ROUND
+            }
+        }
+        fun drawLabel(text: String, x: Float, y: Float) {
+            outlinePaint?.let { drawContext.canvas.nativeCanvas.drawText(text, x, y, it) }
+            drawContext.canvas.nativeCanvas.drawText(text, x, y, labelPaint)
+        }
         drawContext.canvas.nativeCanvas.drawLine(padL, py(0), size.width - padR, py(0), gridPaint)
         drawContext.canvas.nativeCanvas.drawLine(padL, py(maxV / 2), size.width - padR, py(maxV / 2), gridPaint)
-        drawContext.canvas.nativeCanvas.drawText("0", 2.dp.toPx(), py(0) + 4.dp.toPx(), labelPaint)
-        drawContext.canvas.nativeCanvas.drawText(formatAxis(maxV), 2.dp.toPx(), py(maxV) + 4.dp.toPx(), labelPaint)
+        drawLabel("0", 2.dp.toPx(), py(0) + 4.dp.toPx())
+        drawLabel(formatAxis(maxV), 2.dp.toPx(), py(maxV) + 4.dp.toPx())
 
         // X 轴日期刻度（隔几个显示一个，避免拥挤）
         val step = if (n > 8) (n / 6).coerceAtLeast(1) else 1
         days.forEachIndexed { i, d ->
             if (i % step == 0) {
-                drawContext.canvas.nativeCanvas.drawText(
-                    d.date,
-                    px(i) - 12.dp.toPx(),
-                    size.height - 6.dp.toPx(),
-                    labelPaint,
-                )
+                drawLabel(d.date, px(i) - 12.dp.toPx(), size.height - 6.dp.toPx())
             }
         }
 
@@ -1270,13 +1284,13 @@ private fun DayDetail(day: DailyUsage, modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
+                GlassText(
                     text = day.date,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = LocalContentColor.current,
                 )
                 Spacer(modifier = Modifier.weight(1f))
-                Text(
+                GlassText(
                     text = "请求 ${formatInt(day.apiCalls)} · 合计 ${formatLong(day.totalTokens)}",
                     style = MaterialTheme.typography.labelMedium,
                     color = LocalContentColor.current,
@@ -1306,14 +1320,14 @@ private fun DetailItem(label: String, value: Long, color: Color) {
                     .background(color),
             )
             Spacer(modifier = Modifier.width(4.dp))
-            Text(
+            GlassText(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = liquidSecondaryContentColor(),
             )
         }
         Spacer(modifier = Modifier.height(2.dp))
-        Text(
+        GlassText(
             text = formatLong(value),
             style = MaterialTheme.typography.labelMedium.copy(
                 fontWeight = FontWeight.Medium,

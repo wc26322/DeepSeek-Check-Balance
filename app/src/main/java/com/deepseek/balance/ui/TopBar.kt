@@ -4,7 +4,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,9 +29,10 @@ internal fun TopBar(
     val windowSize = LocalWindowInfo.current.containerSize
     // 与卡片共用同一套亮度自适应，保证玻璃面观感一致
     val adaptiveState = rememberGlassAdaptiveState()
-    val contentColor = rememberAdaptiveContentColor(adaptiveState.tracker)
+    val textColors = rememberAdaptiveGlassColors(adaptiveState.tracker)
 
-    CompositionLocalProvider(LocalContentColor provides contentColor) {
+    // 文字色与描边必须同源，否则会出现「黑字配深描边」（见 ProvideGlassContent 注释）
+    ProvideGlassContent(textColors) {
         Row(
             modifier = modifier
                 .height(UiComponentSize.TopBarHeight)
@@ -62,7 +62,7 @@ internal fun TopBar(
                 .padding(horizontal = UiSpacing.Xl),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            GlassText(
                 text = "余额",
                 style = MaterialTheme.typography.headlineSmall,
                 color = LocalContentColor.current,

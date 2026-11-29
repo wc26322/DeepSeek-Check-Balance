@@ -79,19 +79,19 @@ internal fun LiquidCard(
     // 取样 + 亮度动画统一由 GlassAdaptiveState 提供（按钮/顶栏/弹窗背板共用同一套），
     // 保证同一片背景上所有玻璃面的反应一致。
     val adaptiveState = rememberGlassAdaptiveState()
-    val sample = rememberGlassLuminanceSample(adaptiveState.tracker)
-    val fallbackLuminance = LocalBackdropBackgroundLuminance.current
-    val contentColorTarget = glassContentColor(
-        rawLuminance = sample?.luminance ?: fallbackLuminance,
+    // 用已平滑的亮度（GlassAdaptiveState 内部平滑）驱动文字色，
+    // 否则原始采样每帧跳变会直接改写目标色，动画永远追不上（观感就是跳变）
+    val rawLuminance = adaptiveState.luminance.value
+    // 文字色与描边色由同一进度算出，永远互补配对（黑字必白边）
+    val textColors = rememberStableGlassColors(
+        rawLuminance = rawLuminance,
         tuning = LocalLiquidGlassTuning.current,
         darkTheme = darkTheme,
+        hysteresis = remember { TextFlipHysteresis() },
     )
-    val contentColor by animateColorAsState(
-        targetValue = contentColorTarget,
-        animationSpec = tween(500),
-        label = "liquidGlassContentColor",
-    )
+    val contentColor = textColors.content
     val secondaryContentColor = contentColor.copy(alpha = 0.8f)
+    val outlineWidthDp = LocalLiquidGlassTuning.current.textOutlineWidthDp
 
     MaterialTheme(
         colorScheme = colorScheme.copy(
@@ -100,12 +100,14 @@ internal fun LiquidCard(
             onBackground = contentColor,
         ),
         shapes = MaterialTheme.shapes,
-        typography = MaterialTheme.typography.withGlassHalo(glassHaloShadow(contentColor)),
+        typography = MaterialTheme.typography,
         motionScheme = MaterialTheme.motionScheme,
     ) {
         CompositionLocalProvider(
             LocalContentColor provides contentColor,
             LocalLiquidSecondaryContentColor provides secondaryContentColor,
+            LocalGlassOutlineColor provides textColors.outline,
+            LocalGlassOutlineWidth provides if (outlineWidthDp > 0f) outlineWidthDp.dp else null,
         ) {
             Column(
                 modifier

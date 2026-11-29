@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
@@ -23,12 +24,16 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.highlight.Highlight
+import kotlinx.coroutines.delay
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -64,6 +69,8 @@ data class LiquidGlassTuning(
     val textFlipThreshold: Float = ADAPTIVE_DEFAULT_TEXT_FLIP,
     // 关闭自适应时的文字颜色模式；自适应开启时该字段不参与计算（由背景亮度决定）
     val textColorMode: GlassTextColorMode = GlassTextColorMode.FOLLOW_SYSTEM,
+    // 文字描边宽度（0f~1.5f dp）：0 表示不描边
+    val textOutlineWidthDp: Float = 0.35f,
 ) {
     companion object {
         fun officialClear() = LiquidGlassTuning(
@@ -139,8 +146,21 @@ internal fun glassContentColor(
     rawLuminance: Float,
     tuning: LiquidGlassTuning,
     darkTheme: Boolean,
+    hysteresis: TextFlipHysteresis? = null,
 ): Color {
     if (!tuning.adaptiveEnabled) return themeContentColor(darkTheme, tuning.textColorMode)
+    val backdrop = glassBackdropLuminance(rawLuminance, tuning, darkTheme)
+    val preferDark = hysteresis?.resolve(backdrop, tuning.textFlipThreshold)
+        ?: (backdrop > tuning.textFlipThreshold)
+    return readableContentColor(backdrop, preferDark)
+}
+
+/** 玻璃之后观众实际看到的背景亮度（提亮 + 白色蒙层合成）：文字色与描边极性共用同一判定 */
+internal fun glassBackdropLuminance(
+    rawLuminance: Float,
+    tuning: LiquidGlassTuning,
+    darkTheme: Boolean,
+): Float {
     val brightness = adaptiveGlassResponse(
         luminance = rawLuminance,
         detail = 1f, // 提亮与细节量无关，取 1 不影响结果
@@ -150,8 +170,72 @@ internal fun glassContentColor(
         blurStrength = tuning.adaptiveBlurStrength,
     ).brightness
     val surfaceAlpha = if (darkTheme) tuning.surfaceAlpha * 2f / 3f else tuning.surfaceAlpha
-    val backdrop = effectiveBackdropLuminance(rawLuminance, brightness, surfaceAlpha)
-    return readableContentColor(backdrop, tuning.textFlipThreshold)
+    return effectiveBackdropLuminance(rawLuminance, brightness, surfaceAlpha)
+}
+
+/**
+ * 文字反转迟滞：亮度在反转点附近 ±[TEXT_FLIP_HYSTERESIS] 内时保持上一次选择，
+ * 避免滚动时亮度微小抖动导致文字在深/浅之间反复切换。
+ */
+internal class TextFlipHysteresis {
+    private var preferDark: Boolean? = null
+
+    fun resolve(backdropLuminance: Float, flipThreshold: Float): Boolean {
+        val previous = preferDark
+        val next = if (previous != null &&
+            abs(backdropLuminance - flipThreshold) < TEXT_FLIP_HYSTERESIS
+        ) {
+            previous
+        } else {
+            backdropLuminance > flipThreshold
+        }
+        preferDark = next
+        return next
+    }
+}
+
+private const val TEXT_FLIP_HYSTERESIS = 0.06f
+
+// 状态稳定判定：目标连续这么久保持不变才真正切换。
+// 滑动时采样值每帧抖动，直接驱动换色会让颜色在中间反复游走（用户反馈的「跳变」）。
+private const val CONTENT_STATE_STABLE_MS = 200L
+
+/** 玻璃文字配色：文字色与描边色由**同一进度**算出，任何时刻都互补配对 */
+internal class GlassTextColors(val content: Color, val outline: Color)
+
+/**
+ * 稳定版文字配色。
+ *
+ * 关键点：文字色与描边色**不能各自独立动画**——描边极性是二值判断，单独算会在文字色
+ * 跨过中点的某一帧「啪」地对调（用户反馈的跳变）。这里用一个共享进度 p 同时算出两色：
+ * p=0 浅色字（白字黑边），p=1 深色字（黑字白边），过程中两者互补渐变、同帧开始同帧结束。
+ *
+ * 输入必须是**已平滑**的背景亮度（`GlassAdaptiveState.luminance`），目标状态再经
+ * [CONTENT_STATE_STABLE_MS] 稳定判定，避免滑动抖动直接驱动换色。
+ */
+@Composable
+internal fun rememberStableGlassColors(
+    rawLuminance: Float,
+    tuning: LiquidGlassTuning,
+    darkTheme: Boolean,
+    hysteresis: TextFlipHysteresis,
+): GlassTextColors {
+    val targetIsDark = glassContentColor(rawLuminance, tuning, darkTheme, hysteresis).luminance() < 0.5f
+    var stableIsDark by remember { mutableStateOf(targetIsDark) }
+    LaunchedEffect(targetIsDark) {
+        delay(CONTENT_STATE_STABLE_MS)
+        stableIsDark = targetIsDark
+    }
+    val progress = animateFloatAsState(
+        targetValue = if (stableIsDark) 1f else 0f,
+        animationSpec = tween(ADAPTIVE_LUMINANCE_ANIM_MS),
+        label = "glassTextProgress",
+    ).value
+    return GlassTextColors(
+        content = lerp(LightContentReference, DarkContentReference, progress),
+        outline = lerp(DarkContentReference, LightContentReference, progress)
+            .copy(alpha = GLASS_OUTLINE_ALPHA),
+    )
 }
 
 /** 玻璃之后观众实际看到的背景亮度：提亮 → 白色蒙层合成 */
@@ -165,8 +249,7 @@ internal fun effectiveBackdropLuminance(
 }
 
 /** 按反转点选深/浅字；仅当首选色对比度低于 1.2（几乎看不清）时才兜底反向 */
-internal fun readableContentColor(backdropLuminance: Float, flipThreshold: Float): Color {
-    val preferDark = backdropLuminance > flipThreshold
+internal fun readableContentColor(backdropLuminance: Float, preferDark: Boolean): Color {
     val primary = if (preferDark) DarkContentReference else LightContentReference
     val alternative = if (preferDark) LightContentReference else DarkContentReference
     val primaryContrast = contrastRatio(primary.luminance(), backdropLuminance)
@@ -175,37 +258,25 @@ internal fun readableContentColor(backdropLuminance: Float, flipThreshold: Float
     return if (alternativeContrast > primaryContrast) alternative else primary
 }
 
-// 文字反向光晕：深色字配浅色晕、浅色字配深色晕，使文字在背景局部极值（如小黑点/亮斑）
-// 上也能靠光晕轮廓保持可读——这是单色文字对局部极端背景的唯一通用缓解手段。
-internal const val GLASS_HALO_ALPHA = 0.55f
-internal const val GLASS_HALO_BLUR_RADIUS = 6f
+// 文字描边：深色字配浅色描边、浅色字配深色描边，在背景局部极值（小黑点/亮斑）上
+// 靠实色轮廓保持边缘锐利——用 Stroke 绘制，不用模糊阴影，避免整行文字发虚。
+internal const val GLASS_OUTLINE_ALPHA = 0.85f
+internal const val GLASS_OUTLINE_DEFAULT_WIDTH_DP = 0.35f
 
-internal fun glassHaloShadow(contentColor: Color): Shadow {
-    val halo = if (contentColor.luminance() < 0.5f) LightContentReference else DarkContentReference
-    return Shadow(
-        color = halo.copy(alpha = GLASS_HALO_ALPHA),
-        offset = Offset.Zero,
-        blurRadius = GLASS_HALO_BLUR_RADIUS,
-    )
+/**
+ * 描边极性判定：**深色字配浅描边**（true）/ 浅色字配深描边（false）。
+ *
+ * 必须用最终文字色判定，不能单独按背景亮度算：文字色经过 `TextFlipHysteresis` 迟滞，
+ * 在阈值附近可能与裸算的背景亮度结论相反，那样会得到「黑字 + 黑描边」（整块更黑）。
+ */
+internal fun isDarkGlassText(contentColor: Color): Boolean = contentColor.luminance() < 0.5f
+
+/** 非组合场景（Canvas 画字等）用的静态描边：极性按内容色固定，透明度恒定不衰减 */
+internal fun glassTextOutline(contentColor: Color, widthDp: Float): GlassTextOutline? {
+    if (widthDp <= 0f) return null
+    val base = if (isDarkGlassText(contentColor)) LightContentReference else DarkContentReference
+    return GlassTextOutline(color = base.copy(alpha = GLASS_OUTLINE_ALPHA), width = widthDp.dp)
 }
-
-internal fun Typography.withGlassHalo(shadow: Shadow): Typography = Typography(
-    displayLarge = displayLarge.copy(shadow = shadow),
-    displayMedium = displayMedium.copy(shadow = shadow),
-    displaySmall = displaySmall.copy(shadow = shadow),
-    headlineLarge = headlineLarge.copy(shadow = shadow),
-    headlineMedium = headlineMedium.copy(shadow = shadow),
-    headlineSmall = headlineSmall.copy(shadow = shadow),
-    titleLarge = titleLarge.copy(shadow = shadow),
-    titleMedium = titleMedium.copy(shadow = shadow),
-    titleSmall = titleSmall.copy(shadow = shadow),
-    bodyLarge = bodyLarge.copy(shadow = shadow),
-    bodyMedium = bodyMedium.copy(shadow = shadow),
-    bodySmall = bodySmall.copy(shadow = shadow),
-    labelLarge = labelLarge.copy(shadow = shadow),
-    labelMedium = labelMedium.copy(shadow = shadow),
-    labelSmall = labelSmall.copy(shadow = shadow),
-)
 
 private fun contrastRatio(foreground: Float, background: Float): Float {
     val lighter = max(foreground, background)
@@ -346,7 +417,9 @@ internal fun rememberGlassAdaptiveState(): GlassAdaptiveState {
 internal fun Modifier.glassAdaptiveBounds(state: GlassAdaptiveState): Modifier =
     onGloballyPositioned { coordinates ->
         val origin = state.samplingOrigin?.coordinates
-        state.tracker.bounds = origin?.localBoundingBoxOf(coordinates)
+        // clipBounds = false：卡片被滚动容器裁剪时仍取完整矩形。
+        // 用默认值 true 会让取样区域随滚动缩小/偏移，文字色与描边跟着漂移。
+        state.tracker.bounds = origin?.localBoundingBoxOf(coordinates, clipBounds = false)
             ?: coordinates.boundsInRoot()
     }
 
@@ -389,21 +462,25 @@ internal fun rememberGlassLuminanceSample(luminanceTracker: GlassLuminanceTracke
     }
 }
 
+/**
+ * 顶栏等只有取样器的场景：先平滑亮度，再走与卡片完全相同的
+ * 「稳定判定 + 共享进度」配色链路，保证玻璃与文字节奏一致。
+ */
 @Composable
-internal fun rememberAdaptiveContentColor(luminanceTracker: GlassLuminanceTracker): Color {
+internal fun rememberAdaptiveGlassColors(luminanceTracker: GlassLuminanceTracker): GlassTextColors {
     val sample = rememberGlassLuminanceSample(luminanceTracker)
-    val tuning = LocalLiquidGlassTuning.current
-    val target = glassContentColor(
-        rawLuminance = sample?.luminance ?: LocalBackdropBackgroundLuminance.current,
-        tuning = tuning,
-        darkTheme = isSystemInDarkTheme(),
-    )
-
-    return animateColorAsState(
-        targetValue = target,
-        animationSpec = tween(500),
-        label = "liquidGlassContentColor",
+    val fallback = LocalBackdropBackgroundLuminance.current
+    val smoothedLuminance = animateFloatAsState(
+        targetValue = sample?.luminance ?: fallback,
+        animationSpec = tween(durationMillis = ADAPTIVE_LUMINANCE_ANIM_MS),
+        label = "glassContentLuminance",
     ).value
+    return rememberStableGlassColors(
+        rawLuminance = smoothedLuminance,
+        tuning = LocalLiquidGlassTuning.current,
+        darkTheme = isSystemInDarkTheme(),
+        hysteresis = remember { TextFlipHysteresis() },
+    )
 }
 
 internal val LocalLiquidSecondaryContentColor = compositionLocalOf<Color?> { null }
@@ -420,43 +497,58 @@ internal fun GlobalAdaptiveGlassTheme(
     val fallbackLuminance = LocalBackdropBackgroundLuminance.current
     val tuning = LocalLiquidGlassTuning.current
     val luminance = backgroundLuminance ?: fallbackLuminance
-    val primaryTarget = glassContentColor(luminance, tuning, isSystemInDarkTheme())
-    val secondaryTarget = primaryTarget.copy(alpha = 0.8f)
-    val primaryContentColor = animateColorAsState(
-        targetValue = primaryTarget,
-        animationSpec = tween(500),
-        label = "globalGlassContentColor",
-    ).value
-    val secondaryContentColor = animateColorAsState(
-        targetValue = secondaryTarget,
-        animationSpec = tween(500),
-        label = "globalGlassSecondaryColor",
-    ).value
+    val hysteresis = remember { TextFlipHysteresis() }
+    // 与卡片同一套「稳定判定 + 共享进度」链路：文字与描边永远互补配对
+    val textColors = rememberStableGlassColors(
+        rawLuminance = luminance,
+        tuning = tuning,
+        darkTheme = isSystemInDarkTheme(),
+        hysteresis = hysteresis,
+    )
+    val primaryContentColor = textColors.content
+    val secondaryContentColor = primaryContentColor.copy(alpha = 0.8f)
     val scheme = MaterialTheme.colorScheme
     val backgroundIsLight = luminance > tuning.textFlipThreshold
     val themeIsDark = scheme.onSurface.luminance() > 0.5f
     val accentConflicts = tuning.adaptiveEnabled && backgroundIsLight == themeIsDark
 
-    val adaptivePrimary = when {
-        !accentConflicts -> scheme.primary
-        backgroundIsLight -> LightAccentPrimary
-        else -> DarkAccentPrimary
-    }
-    val adaptiveOnPrimary = when {
-        !accentConflicts -> scheme.onPrimary
-        backgroundIsLight -> LightAccentOnPrimary
-        else -> DarkAccentOnPrimary
-    }
-    val adaptiveError = when {
-        !accentConflicts -> scheme.error
-        backgroundIsLight -> LightAccentError
-        else -> DarkAccentError
-    }
-    val adaptiveOnError = when {
-        !accentConflicts -> scheme.onError
-        backgroundIsLight -> LightAccentOnError
-        else -> DarkAccentOnError
-    }
+    // 强调色/错误色同样走 500ms 过渡，避免跨阈值瞬间换色
+    val adaptivePrimary = animateColorAsState(
+        targetValue = when {
+            !accentConflicts -> scheme.primary
+            backgroundIsLight -> LightAccentPrimary
+            else -> DarkAccentPrimary
+        },
+        animationSpec = tween(ADAPTIVE_LUMINANCE_ANIM_MS),
+        label = "globalGlassPrimary",
+    ).value
+    val adaptiveOnPrimary = animateColorAsState(
+        targetValue = when {
+            !accentConflicts -> scheme.onPrimary
+            backgroundIsLight -> LightAccentOnPrimary
+            else -> DarkAccentOnPrimary
+        },
+        animationSpec = tween(ADAPTIVE_LUMINANCE_ANIM_MS),
+        label = "globalGlassOnPrimary",
+    ).value
+    val adaptiveError = animateColorAsState(
+        targetValue = when {
+            !accentConflicts -> scheme.error
+            backgroundIsLight -> LightAccentError
+            else -> DarkAccentError
+        },
+        animationSpec = tween(ADAPTIVE_LUMINANCE_ANIM_MS),
+        label = "globalGlassError",
+    ).value
+    val adaptiveOnError = animateColorAsState(
+        targetValue = when {
+            !accentConflicts -> scheme.onError
+            backgroundIsLight -> LightAccentOnError
+            else -> DarkAccentOnError
+        },
+        animationSpec = tween(ADAPTIVE_LUMINANCE_ANIM_MS),
+        label = "globalGlassOnError",
+    ).value
     MaterialTheme(
         colorScheme = scheme.copy(
             onSurface = primaryContentColor,
@@ -468,13 +560,16 @@ internal fun GlobalAdaptiveGlassTheme(
             onError = adaptiveOnError,
         ),
         shapes = MaterialTheme.shapes,
-        typography = MaterialTheme.typography.withGlassHalo(glassHaloShadow(primaryContentColor)),
+        typography = MaterialTheme.typography,
         motionScheme = MaterialTheme.motionScheme,
     ) {
         CompositionLocalProvider(
             LocalContentColor provides primaryContentColor,
             LocalLiquidSecondaryContentColor provides secondaryContentColor,
             LocalBackdropBackgroundLuminance provides luminance,
+            LocalGlassOutlineColor provides textColors.outline,
+            LocalGlassOutlineWidth provides
+                LocalLiquidGlassTuning.current.textOutlineWidthDp.takeIf { it > 0f }?.dp,
         ) {
             content()
         }

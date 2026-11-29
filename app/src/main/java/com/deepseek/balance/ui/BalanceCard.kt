@@ -42,10 +42,10 @@ internal fun BalanceCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
+                GlassText(
                     text = "账户总余额",
                     style = MaterialTheme.typography.labelSmall,
-                    color = contentColor.copy(alpha = 0.7f),
+                    color = liquidSecondaryContentColor(),
                     letterSpacing = 1.sp,
                 )
                 StatusChip(
@@ -60,7 +60,7 @@ internal fun BalanceCard(
 
             // 金额滚动：刷新后从 0 过渡到当前值
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(
+                GlassText(
                     text = symbol,
                     style = MaterialTheme.typography.displayMedium.copy(
                         fontWeight = FontWeight.Bold,
@@ -92,7 +92,7 @@ internal fun BalanceCard(
                         symbol = symbol,
                         amountTarget = grantedAmount,
                         restartKey = refreshCount,
-                        color = contentColor.copy(alpha = 0.85f),
+                        color = contentColor,
                     )
                     // 总消费：来自用量接口（累计消费），复用 BalanceLine 保证与赠金完全对齐
                     if (totalCostCny != null) {
@@ -101,22 +101,22 @@ internal fun BalanceCard(
                             symbol = symbol,
                             amountTarget = totalCostCny,
                             restartKey = refreshCount,
-                            color = contentColor.copy(alpha = 0.85f),
+                            color = contentColor,
                         )
                     } else {
                         Column {
-                            Text(
+                            GlassText(
                                 text = "总消费",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = contentColor.copy(alpha = 0.7f),
+                                color = liquidSecondaryContentColor(),
                             )
-                            Text(
+                            GlassText(
                                 text = "--",
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     fontWeight = FontWeight.Medium,
                                     fontFeatureSettings = "tnum",
                                 ),
-                                color = contentColor.copy(alpha = 0.85f),
+                                color = contentColor,
                             )
                         }
                     }

@@ -1,4 +1,4 @@
-package com.deepseek.balance.ui
+﻿package com.deepseek.balance.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -21,7 +21,7 @@ internal fun ErrorCard(message: String) {
             modifier = Modifier.padding(UiSpacing.Xl),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
+            GlassText(
                 text = message,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,

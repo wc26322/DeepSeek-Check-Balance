@@ -1,4 +1,4 @@
-package com.deepseek.balance.ui
+﻿package com.deepseek.balance.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -29,7 +29,7 @@ internal fun AnimatedAmount(
         animatable.snapTo(0f)
         animatable.animateTo(target.toFloat(), animationSpec = tween(durationMs))
     }
-    Text(
+    GlassText(
         text = String.format(Locale.US, "%.2f", animatable.value),
         modifier = modifier,
         style = style,

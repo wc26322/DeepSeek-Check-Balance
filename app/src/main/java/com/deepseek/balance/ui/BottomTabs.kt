@@ -1,4 +1,4 @@
-package com.deepseek.balance.ui
+﻿package com.deepseek.balance.ui
 
 import android.os.Build
 import android.view.HapticFeedbackConstants
@@ -344,9 +344,10 @@ internal fun BottomTabs(
 
 
         val tabContentColor by animateColorAsState(
+            // 与主界面文字同一套参考色（纯黑纯白会和卡片文字有色差）
             targetValue = if (
                 (rememberGlassLuminanceSample(luminanceTracker)?.luminance ?: (if (isLightTheme) 0.9f else 0.1f)) > 0.5f
-            ) Color.Black else Color.White,
+            ) Color(DARK_CONTENT_REFERENCE_ARGB) else Color(LIGHT_CONTENT_REFERENCE_ARGB),
             animationSpec = tween(500),
             label = "bottomTabContentColor",
         )
@@ -402,11 +403,11 @@ internal fun BottomTabs(
             content = {
                 LiquidBottomTab(onClick = { onTabSelected(false) }, modifier = Modifier.testTag("nav:bottom:item:home")) {
                     Icon(Icons.Filled.Home, contentDescription = null, Modifier.size(28f.dp), tint = tabContentColor)
-                    Text("首页", fontSize = 12f.sp, color = tabContentColor)
+                    GlassText("首页", fontSize = 12f.sp, color = tabContentColor)
                 }
                 LiquidBottomTab(onClick = { onTabSelected(true) }, modifier = Modifier.testTag("nav:bottom:item:settings")) {
                     Icon(Icons.Filled.Settings, contentDescription = null, Modifier.size(28f.dp), tint = tabContentColor)
-                    Text("设置", fontSize = 12f.sp, color = tabContentColor)
+                    GlassText("设置", fontSize = 12f.sp, color = tabContentColor)
                 }
             }
         )

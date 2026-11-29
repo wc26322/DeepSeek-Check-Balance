@@ -1,4 +1,4 @@
-package com.deepseek.balance.ui
+﻿package com.deepseek.balance.ui
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -136,28 +136,31 @@ fun SettingsScreen(
     val topBarTracker = remember { GlassLuminanceTracker() }
     val topBarLuminanceMap = LocalBackdropLuminanceMap.current
     val topBarWindowSize = LocalWindowInfo.current.containerSize
-    val topBarContentColor = rememberAdaptiveContentColor(topBarTracker)
+    val topBarColors = rememberAdaptiveGlassColors(topBarTracker)
     Scaffold(
         topBar = {
-            TopAppBar(
-                modifier = Modifier.onGloballyPositioned { coordinates ->
-                    topBarTracker.bounds = coordinates.boundsInRoot()
-                },
-                title = { Text("设置", fontWeight = FontWeight.Medium) },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回",
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    titleContentColor = topBarContentColor,
-                    navigationIconContentColor = topBarContentColor,
-                ),
-            )
+            // 文字色与描边必须同源，否则顶栏会出现「黑字配深描边」
+            ProvideGlassContent(topBarColors) {
+                TopAppBar(
+                    modifier = Modifier.onGloballyPositioned { coordinates ->
+                        topBarTracker.bounds = coordinates.boundsInRoot()
+                    },
+                    title = { GlassText("设置", fontWeight = FontWeight.Medium) },
+                    navigationIcon = {
+                        IconButton(onClick = onBackClick) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "返回",
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        titleContentColor = topBarColors.content,
+                        navigationIconContentColor = topBarColors.content,
+                    ),
+                )
+            }
         },
         // 背景透明：透出录制层内的环境彩色光斑（玻璃效果的色彩来源）
         containerColor = Color.Transparent,
@@ -269,11 +272,11 @@ private fun InfoTip(
     if (show) {
         AlertDialog(
             onDismissRequest = { show = false },
-            title = { if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleMedium) },
-            text = { Text(description, style = MaterialTheme.typography.bodyMedium) },
+            title = { if (title.isNotBlank()) GlassText(title, style = MaterialTheme.typography.titleMedium) },
+            text = { GlassText(description, style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {
-                TextButton(onClick = { show = false }) {
-                    Text("知道了")
+                TextButton(onClick = { show = false }, colors = glassTextButtonColors()) {
+                    GlassText("知道了")
                 }
             },
             shape = RoundedCornerShape(24.dp),
@@ -289,7 +292,7 @@ private fun CardTitleWithTip(title: String, tipDescription: String, modifier: Mo
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
+        GlassText(
             text = title,
             style = MaterialTheme.typography.titleMedium,
             color = LocalContentColor.current,
@@ -325,7 +328,7 @@ internal fun SettingsActionButton(
         modifier = modifier,
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            Text(
+            GlassText(
                 text = text,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -368,7 +371,7 @@ private fun ApiKeyCard(apiKey: String, onApiKeyChange: (String) -> Unit) {
             value = apiKey,
             onValueChange = onApiKeyChange,
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("sk-...") },
+            placeholder = { GlassText("sk-...") },
             visualTransformation = if (showPassword)
                 VisualTransformation.None
             else
@@ -404,7 +407,7 @@ private fun ApiKeyCard(apiKey: String, onApiKeyChange: (String) -> Unit) {
             )
         }
         Spacer(modifier = Modifier.height(10.dp))
-        Text(
+        GlassText(
             text = if (apiKey.isNotBlank()) "API Key 已保存，返回主界面即可查询"
             else "选填：不填则通过网页登录查余额",
             style = MaterialTheme.typography.labelSmall,
@@ -436,7 +439,7 @@ private fun WebTokenCard(
             value = webToken,
             onValueChange = onWebTokenChange,
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("网页登录态令牌") },
+            placeholder = { GlassText("网页登录态令牌") },
             visualTransformation = if (showPassword)
                 VisualTransformation.None
             else
@@ -481,7 +484,7 @@ private fun WebTokenCard(
             )
         }
         Spacer(modifier = Modifier.height(10.dp))
-        Text(
+        GlassText(
             text = if (webToken.isNotBlank()) "网页令牌已保存，返回主界面即可查询用量"
             else "登录网页端并一键登录后令牌自动获取",
             style = MaterialTheme.typography.labelSmall,
@@ -513,7 +516,7 @@ private fun AlertCard(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
+                GlassText(
                     text = "余额预警",
                     style = MaterialTheme.typography.titleSmall,
                     color = LocalContentColor.current,
@@ -533,7 +536,7 @@ private fun AlertCard(
                 .alpha(if (enabled) 1f else 0.4f),
         ) {
             Spacer(modifier = Modifier.height(16.dp))
-            Text(
+            GlassText(
                 text = "预警金额 (¥)",
                 style = MaterialTheme.typography.bodyMedium,
                 color = liquidSecondaryContentColor(),
@@ -558,17 +561,17 @@ private fun AlertCard(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("例如 50") },
+                placeholder = { GlassText("例如 50") },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Decimal,
                     imeAction = ImeAction.Done,
                 ),
                 keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                 singleLine = true,
-                prefix = { Text("¥ ", fontWeight = FontWeight.Medium) },
+                prefix = { GlassText("¥ ", fontWeight = FontWeight.Medium) },
                 suffix = {
                     if (threshold.isNotBlank()) {
-                        Text("元", color = liquidSecondaryContentColor())
+                        GlassText("元", color = liquidSecondaryContentColor())
                     }
                 },
                 shape = MaterialTheme.shapes.medium,
@@ -612,7 +615,7 @@ private fun RealtimeCard(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
+                GlassText(
                     text = "后台实时刷新",
                     style = MaterialTheme.typography.titleMedium,
                     color = LocalContentColor.current,
@@ -632,7 +635,7 @@ private fun RealtimeCard(
                 .alpha(if (enabled) 1f else 0.4f),
         ) {
             Spacer(modifier = Modifier.height(16.dp))
-            Text(
+            GlassText(
                 text = "刷新间隔",
                 style = MaterialTheme.typography.bodyMedium,
                 color = liquidSecondaryContentColor(),
@@ -662,7 +665,7 @@ private fun RealtimeCard(
                     intervalOptions.forEach { (sec, label) ->
                         DropdownMenuItem(
                             enabled = enabled,
-                            text = { Text(label) },
+                            text = { GlassText(label) },
                             onClick = {
                                 onIntervalSecChange(sec)
                                 intervalExpanded = false
@@ -894,7 +897,7 @@ private fun NavGlassDialog(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
+                                GlassText(
                                     "全局液态玻璃效果",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = LocalContentColor.current,
@@ -928,7 +931,7 @@ private fun NavGlassDialog(
                                     modifier = Modifier.weight(1f),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text("彩色色散边", fontSize = 15.sp)
+                                    GlassText("彩色色散边", fontSize = 15.sp)
                                     Spacer(modifier = Modifier.width(2.dp))
                                     InfoTip(description = "所有玻璃组件边缘共用轻微色散，默认开启。", title = "彩色色散边")
                                 }
@@ -943,10 +946,10 @@ private fun NavGlassDialog(
 
 
                     item {
-                        Text(
+                        GlassText(
                             text = "全局玻璃材质",
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = LocalContentColor.current,
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                     }
@@ -993,10 +996,10 @@ private fun NavGlassDialog(
                         )
                     }
                     item {
-                        Text(
+                        GlassText(
                             text = "导航交互",
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = LocalContentColor.current,
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                     }
@@ -1011,7 +1014,7 @@ private fun NavGlassDialog(
                                     modifier = Modifier.weight(1f),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text("段落震动反馈", fontSize = 15.sp)
+                                    GlassText("段落震动反馈", fontSize = 15.sp)
                                     Spacer(modifier = Modifier.width(2.dp))
                                     InfoTip(description = "拖动滑块跨越档位时轻震动一下，增强档位手感。", title = "段落震动反馈")
                                 }
@@ -1135,13 +1138,13 @@ private fun GlassSliderContent(
             ) {
                 // 标签 + 说明问号（hint 收纳进弹窗，不再占小字行）
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, fontSize = 15.sp)
+                    GlassText(label, fontSize = 15.sp)
                     Spacer(modifier = Modifier.width(2.dp))
                     InfoTip(description = hint, title = label)
                 }
                 // 实时数值：百分比 / 倍率 / 按量程决定小数位（量程 ≤1 的刻度必然带小数，
                 // 不能用 roundToInt 显示，否则 0.55、0.70 会都显示成 "1"）
-                Text(
+                GlassText(
                     when {
                         unit == "%" -> "${(value * 100).roundToInt()}%"
                         unit == "x" -> "%.2f x".format(java.util.Locale.US, value)
@@ -1362,14 +1365,14 @@ private fun AboutCard() {
         ) {
             // 版本号居中展示
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
+            GlassText(
                 text = versionName.ifBlank { "未知" },
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = LocalContentColor.current,
             )
             Spacer(modifier = Modifier.height(2.dp))
-            Text(
+            GlassText(
                 text = "当前版本",
                 style = MaterialTheme.typography.labelMedium,
                 color = liquidSecondaryContentColor(),
@@ -1501,13 +1504,13 @@ private fun DownloadDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // 标题
-                Text(
+                GlassText(
                     text = "下载更新",
                     style = MaterialTheme.typography.titleLarge,
                     color = LocalContentColor.current,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
+                GlassText(
                     text = "DeepSeek 余额查询 v$version",
                     style = MaterialTheme.typography.bodySmall,
                     color = liquidSecondaryContentColor(),
@@ -1524,7 +1527,7 @@ private fun DownloadDialog(
                             modifier = Modifier.size(36.dp),
                         )
                         Spacer(modifier = Modifier.height(10.dp))
-                        Text(
+                        GlassText(
                             text = failed,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
@@ -1535,7 +1538,7 @@ private fun DownloadDialog(
                             onClick = onDismiss,
                             shape = MaterialTheme.shapes.medium,
                         ) {
-                            Text("关闭")
+                            GlassText("关闭")
                         }
                     }
                     // 下载完成：可安装或稍后
@@ -1547,22 +1550,22 @@ private fun DownloadDialog(
                             modifier = Modifier.size(36.dp),
                         )
                         Spacer(modifier = Modifier.height(10.dp))
-                        Text(
+                        GlassText(
                             text = "下载完成，可以开始安装",
                             style = MaterialTheme.typography.bodyMedium,
                             color = LocalContentColor.current,
                         )
                         Spacer(modifier = Modifier.height(20.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = onDismiss) {
-                                Text("稍后")
+                            TextButton(onClick = onDismiss, colors = glassTextButtonColors()) {
+                                GlassText("稍后")
                             }
                             Spacer(modifier = Modifier.width(16.dp))
                             FilledTonalButton(
                                 onClick = onInstall,
                                 shape = MaterialTheme.shapes.medium,
                             ) {
-                                Text("安装")
+                                GlassText("安装")
                             }
                         }
                     }
@@ -1576,7 +1579,7 @@ private fun DownloadDialog(
                                 .clip(RoundedCornerShape(4.dp)),
                         )
                         Spacer(modifier = Modifier.height(10.dp))
-                        Text(
+                        GlassText(
                             text = when {
                                 pending -> "排队中…"
                                 progress > 0f -> "${(progress * 100).toInt()}% · ${formatSpeed(speed)}"
@@ -1587,23 +1590,24 @@ private fun DownloadDialog(
                         )
                         if (source.isNotBlank()) {
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text(
+                            GlassText(
                                 text = "下载源：$source",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = liquidSecondaryContentColor().copy(alpha = 0.6f),
+                                color = liquidSecondaryContentColor(),
                             )
                         }
                         Spacer(modifier = Modifier.height(20.dp))
                         OutlinedButton(
                             onClick = onCancel,
                             shape = MaterialTheme.shapes.medium,
+                            colors = glassOutlinedButtonColors(),
                         ) {
-                            Text("取消")
+                            GlassText("取消")
                         }
                     }
                     // 选择下载源：并发测速逐个上屏（未完成的行显示「检测中…」），点击可用该源下载
                     else -> {
-                        Text(
+                        GlassText(
                             text = "选择一个下载源",
                             style = MaterialTheme.typography.bodyMedium,
                             color = LocalContentColor.current,
@@ -1618,20 +1622,20 @@ private fun DownloadDialog(
                                 strokeWidth = 2.dp,
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text(
+                            GlassText(
                                 text = "正在检测各源连通性与速度…",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = liquidSecondaryContentColor(),
                             )
                         } else if (allDone && reachableCount == 0) {
-                            Text(
+                            GlassText(
                                 text = "所有下载源均不可达，请检查网络后重试",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                             )
                             Spacer(modifier = Modifier.height(12.dp))
-                            OutlinedButton(onClick = onRetryProbe) {
-                                Text("重新检测")
+                            OutlinedButton(onClick = onRetryProbe, colors = glassOutlinedButtonColors()) {
+                                GlassText("重新检测")
                             }
                         } else {
                             probes.forEachIndexed { _, probe ->
@@ -1648,7 +1652,7 @@ private fun DownloadDialog(
                                             strokeWidth = 2.dp,
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
+                                        GlassText(
                                             text = "检测中…",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = liquidSecondaryContentColor(),
@@ -1674,11 +1678,11 @@ private fun DownloadDialog(
                             modifier = Modifier.fillMaxWidth(),
                             shape = MaterialTheme.shapes.medium,
                         ) {
-                            Text(if (selected?.reachable == true) "开始下载" else "请选择一个源")
+                            GlassText(if (selected?.reachable == true) "开始下载" else "请选择一个源")
                         }
                         Spacer(modifier = Modifier.height(8.dp))
-                        TextButton(onClick = onDismiss) {
-                            Text("取消")
+                        TextButton(onClick = onDismiss, colors = glassTextButtonColors()) {
+                            GlassText("取消")
                         }
                     }
                 }
@@ -1712,13 +1716,13 @@ private fun SourceRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
+            GlassText(
                 text = probe.host,
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (enabled) LocalContentColor.current
-                else liquidSecondaryContentColor().copy(alpha = 0.5f),
+                else liquidSecondaryContentColor(),
             )
-            Text(
+            GlassText(
                 text = if (enabled) "${probe.speedKBps} KB/s · 点击下载"
                 else "不可达",
                 style = MaterialTheme.typography.labelSmall,

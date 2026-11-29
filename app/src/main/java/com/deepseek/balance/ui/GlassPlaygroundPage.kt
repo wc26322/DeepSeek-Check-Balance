@@ -85,28 +85,31 @@ internal fun GlassPlaygroundPage(
     val topBarTracker = remember { GlassLuminanceTracker() }
     val topBarLuminanceMap = LocalBackdropLuminanceMap.current
     val topBarWindowSize = LocalWindowInfo.current.containerSize
-    val topBarContentColor = rememberAdaptiveContentColor(topBarTracker)
+    val topBarColors = rememberAdaptiveGlassColors(topBarTracker)
     Scaffold(
         topBar = {
-            TopAppBar(
-                modifier = Modifier.onGloballyPositioned { coordinates ->
-                    topBarTracker.bounds = coordinates.boundsInRoot()
-                },
-                title = { Text("玻璃效果实验室", fontWeight = FontWeight.Medium) },
-                navigationIcon = {
-                    IconButton(onClick = {
-                        onTuningCommit(tuning)
-                        onBack()
-                    }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    titleContentColor = topBarContentColor,
-                    navigationIconContentColor = topBarContentColor,
-                ),
-            )
+            // 文字色与描边必须同源，否则顶栏会出现「黑字配深描边」
+            ProvideGlassContent(topBarColors) {
+                TopAppBar(
+                    modifier = Modifier.onGloballyPositioned { coordinates ->
+                        topBarTracker.bounds = coordinates.boundsInRoot()
+                    },
+                    title = { GlassText("玻璃效果实验室", fontWeight = FontWeight.Medium) },
+                    navigationIcon = {
+                        IconButton(onClick = {
+                            onTuningCommit(tuning)
+                            onBack()
+                        }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        titleContentColor = topBarColors.content,
+                        navigationIconContentColor = topBarColors.content,
+                    ),
+                )
+            }
         },
         containerColor = Color.Transparent,
     ) { padding ->
@@ -135,20 +138,20 @@ internal fun GlassPlaygroundPage(
                 )
                 LiquidCard(modifier = Modifier.fillMaxWidth().testTag("lab:preview:balanceCard")) {
                     Column(modifier = Modifier.padding(UiSpacing.Xl)) {
-                        Text(
+                        GlassText(
                             text = "示例余额卡片",
                             modifier = Modifier.testTag("lab:preview:balanceCard:first"),
                             style = MaterialTheme.typography.titleMedium,
                             color = liquidSecondaryContentColor(),
                         )
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text(
+                        GlassText(
                             text = "¥ 123.45",
                             style = MaterialTheme.typography.headlineMedium,
                             color = LocalContentColor.current,
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
+                        GlassText(
                             text = "圆角、透明度、模糊与折射会实时变化",
                             modifier = Modifier.testTag("lab:preview:balanceCard:last"),
                             style = MaterialTheme.typography.bodyMedium,
@@ -233,7 +236,7 @@ private fun GlassLabControlPanel(
                 .padding(start = UiSpacing.Lg, end = UiSpacing.Sm, top = UiSpacing.Md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            GlassText(
                 text = "玻璃参数",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Medium,
@@ -242,7 +245,7 @@ private fun GlassLabControlPanel(
             )
             Spacer(modifier = Modifier.weight(1f))
             luminanceSample?.let { sample ->
-                Text(
+                GlassText(
                     text = "亮度 ${"%.2f".format(sample.luminance)} 杂乱度 ${"%.2f".format(sample.detail)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = liquidSecondaryContentColor(),
@@ -258,7 +261,7 @@ private fun GlassLabControlPanel(
                 },
                 modifier = Modifier.testTag("lab:panel:reset"),
             ) {
-                Text("重置")
+                GlassText("重置")
             }
         }
         GlassLabPresetChip(
@@ -294,7 +297,7 @@ private fun GlassLabControlPanel(
                         )
                         GlassLabDivider()
                         if (tuning.adaptiveEnabled) {
-                            Text(
+                            GlassText(
                                 text = "背景模糊由「亮度自适应」接管（基础模糊 ×0.5~2.5，随背景杂乱度变化，幅度由下方强度控制）\n" +
                                     "关闭自适应后可手动调节",
                                 style = MaterialTheme.typography.bodySmall,
@@ -448,9 +451,22 @@ private fun GlassLabControlPanel(
                                 modifier = Modifier.padding(horizontal = UiSpacing.Lg, vertical = UiSpacing.Md),
                                 framed = false,
                             )
+                            GlassSlider(
+                                label = "文字描边粗细",
+                                hint = "文字背后反色描边的单侧宽度，0 即关闭描边",
+                                value = tuning.textOutlineWidthDp,
+                                valueRange = 0f..1.5f,
+                                unit = "dp",
+                                onChange = { onTuningChange(tuning.copy(textOutlineWidthDp = it)) },
+                                onValueChangeFinished = {
+                                    onTuningCommit(tuning.copy(textOutlineWidthDp = it))
+                                },
+                                modifier = Modifier.padding(horizontal = UiSpacing.Lg, vertical = UiSpacing.Md),
+                                framed = false,
+                            )
                         }
                         if (Build.VERSION.SDK_INT < 33) {
-                            Text(
+                            GlassText(
                                 text = "当前系统不支持完整镜头折射与深度效果，模糊和蒙层仍可调节。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = liquidSecondaryContentColor(),
@@ -559,7 +575,7 @@ private fun GlassLabGroup(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier = modifier) {
-        Text(
+        GlassText(
             text = title,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Medium,
@@ -591,10 +607,10 @@ private fun GlassLabPresetChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Text(
+    GlassText(
         text = text,
         style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
+        color = LocalContentColor.current,
         modifier = modifier
             .clip(RoundedCornerShape(percent = 50))
             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
@@ -616,7 +632,7 @@ private fun GlassLabToggle(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, fontSize = 15.sp)
+        GlassText(label, fontSize = 15.sp)
         Spacer(modifier = Modifier.width(16.dp))
         LiquidToggle(
             selected = { checked },
@@ -642,9 +658,9 @@ private fun GlassLabTextColorModeRow(
             .fillMaxWidth()
             .padding(horizontal = UiSpacing.Lg, vertical = UiSpacing.Md),
     ) {
-        Text("文字颜色", fontSize = 15.sp)
+        GlassText("文字颜色", fontSize = 15.sp)
         Spacer(modifier = Modifier.height(UiSpacing.Xs))
-        Text(
+        GlassText(
             text = "关闭亮度自适应时生效，自适应开启时文字由背景亮度决定",
             style = MaterialTheme.typography.bodySmall,
             color = liquidSecondaryContentColor(),
@@ -673,7 +689,7 @@ private fun GlassLabTextColorModeRow(
             ) {
                 GlassTextColorMode.entries.forEach { option ->
                     DropdownMenuItem(
-                        text = { Text(GLASS_TEXT_COLOR_MODE_LABELS.getValue(option)) },
+                        text = { GlassText(GLASS_TEXT_COLOR_MODE_LABELS.getValue(option)) },
                         onClick = {
                             expanded = false
                             onSelected(option)

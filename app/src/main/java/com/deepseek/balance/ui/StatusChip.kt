@@ -1,4 +1,4 @@
-package com.deepseek.balance.ui
+﻿package com.deepseek.balance.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -22,7 +22,7 @@ internal fun StatusChip(
     SuggestionChip(
         onClick = { },
         label = {
-            Text(
+            GlassText(
                 text = text,
                 style = MaterialTheme.typography.labelSmall,
             )

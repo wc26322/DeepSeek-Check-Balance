@@ -241,10 +241,10 @@ fun MainScreen(
 @Composable
 private fun LastUpdateText(lastQueryTime: String?) {
     if (lastQueryTime == null) return
-    Text(
+    GlassText(
         text = "上次更新 $lastQueryTime",
         style = MaterialTheme.typography.bodySmall,
-        color = liquidSecondaryContentColor().copy(alpha = 0.6f),
+        color = liquidSecondaryContentColor(),
         modifier = Modifier.fillMaxWidth().testTag("home:lastUpdate"),
         textAlign = TextAlign.Center,
     )

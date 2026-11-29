@@ -481,6 +481,12 @@ private fun BalanceAppContent(
                 textColorMode = GlassTextColorMode.entries.getOrElse(
                     prefs.getInt("liquid_glass_text_color_mode", defaults.textColorMode.ordinal),
                 ) { GlassTextColorMode.FOLLOW_SYSTEM },
+                textOutlineWidthDp = prefs.getGlassFloat(
+                    "liquid_glass_outline_width",
+                    defaults.textOutlineWidthDp,
+                    0f,
+                    1.5f,
+                ),
             )
         )
     }
@@ -961,6 +967,7 @@ private fun persistLiquidGlassTuning(
         .putFloat("liquid_glass_adaptive_blur_strength", tuning.adaptiveBlurStrength)
         .putFloat("liquid_glass_text_flip", tuning.textFlipThreshold)
         .putInt("liquid_glass_text_color_mode", tuning.textColorMode.ordinal)
+        .putFloat("liquid_glass_outline_width", tuning.textOutlineWidthDp)
         .apply()
 }
 

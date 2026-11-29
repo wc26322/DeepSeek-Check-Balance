@@ -1,4 +1,4 @@
-package com.deepseek.balance.ui
+﻿package com.deepseek.balance.ui
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -394,7 +394,7 @@ fun WebLoginScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         CircularProgressIndicator()
-                        Text(
+                        GlassText(
                             text = "正在加载登录页…",
                             style = MaterialTheme.typography.bodySmall,
                             color = liquidSecondaryContentColor(),

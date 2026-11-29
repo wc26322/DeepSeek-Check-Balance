@@ -117,10 +117,10 @@ internal val LocalLiquidBottomTabScale =
 
 data class NavGlassTuning(
 
-    // 默认值 = 用户在真机上调定并确认的偏好（2026-11-28 固化）；「恢复默认」回到这一套
-    val pressScale: Float = 1.3906878f,
-    val pressStretchVDp: Float = 6.3033924f,
-    val pressStretchHDp: Float = 12.355777f,
+    // 默认值 = 用户在真机上调定并确认的偏好（2026-11-30 按正式版实测参数更新）；「恢复默认」回到这一套
+    val pressScale: Float = 1.3996587f,
+    val pressStretchVDp: Float = 5.9837475f,
+    val pressStretchHDp: Float = 11.968355f,
 
     val detentStrength: Float = 0f,
     val detentQuantize: Float = 1f,

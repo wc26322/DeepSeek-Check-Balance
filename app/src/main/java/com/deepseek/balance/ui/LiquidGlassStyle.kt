@@ -42,15 +42,15 @@ import kotlin.math.sqrt
 // 关闭亮度自适应时的玻璃文字颜色来源：跟随系统主题（现状）/ 固定深色字 / 固定浅色字
 enum class GlassTextColorMode { FOLLOW_SYSTEM, DARK, LIGHT }
 
-// 默认值 = 用户在真机上调定并确认的偏好（2026-11-28 固化）；「恢复默认」回到这一套
+// 默认值 = 用户在真机上调定并确认的偏好（2026-11-30 按正式版实测参数更新）；「恢复默认」回到这一套
 @Immutable
 data class LiquidGlassTuning(
     val blurDp: Float = 4.405053f,
-    val refractionHeightDp: Float = 11.653835f,
-    val refractionAmountDp: Float = 18.431108f,
+    val refractionHeightDp: Float = 11.964841f,
+    val refractionAmountDp: Float = 18.045399f,
     val surfaceAlpha: Float = 0f,
     val chromaticAberration: Boolean = true,
-    val cornerRadiusDp: Float = 48f,
+    val cornerRadiusDp: Float = 36.014523f,
     val depthEffect: Boolean = true,
     val vibrancy: Boolean = true,
     // 背景亮度自适应强度（0 = 关闭）：玻璃按自身位置的壁纸明暗自动调整提亮/对比/模糊
@@ -62,7 +62,7 @@ data class LiquidGlassTuning(
     // 提亮最大幅度上限（0f~0.5f）：玻璃在极亮背景下的提亮峰值，由「提亮强度」滑块调节
     val adaptiveBrightnessMax: Float = 0.25f,
     // 自适应开启时的模糊基准（0f~8f）：独立于关闭自适应时的 blurDp，只影响自适应分支
-    val adaptiveBaseBlurDp: Float = 4.405053f,
+    val adaptiveBaseBlurDp: Float = 1.9778409f,
     // 模糊随背景杂乱度的变化幅度（0f~1f）：1f = 完整 0.5~2.5 缩放，0f = 模糊恒等于基准值
     val adaptiveBlurStrength: Float = 1f,
     // 文字/图标反转点（0.35~0.65）：亮度高于此值用深色字，否则用浅色字
@@ -70,7 +70,7 @@ data class LiquidGlassTuning(
     // 关闭自适应时的文字颜色模式；自适应开启时该字段不参与计算（由背景亮度决定）
     val textColorMode: GlassTextColorMode = GlassTextColorMode.FOLLOW_SYSTEM,
     // 文字描边宽度（0f~1.5f dp）：0 表示不描边
-    val textOutlineWidthDp: Float = 0.35f,
+    val textOutlineWidthDp: Float = 0.7998404f,
 ) {
     companion object {
         fun officialClear() = LiquidGlassTuning(

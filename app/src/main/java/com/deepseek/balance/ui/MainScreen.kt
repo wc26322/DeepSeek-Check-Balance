@@ -110,16 +110,17 @@ fun MainScreen(
 
     Scaffold(
         snackbarHost = {
-            // 最新 MD3（Expressive）风格 Snackbar：大圆角 + 动态取色（跟随壁纸的浅色容器）
-            SnackbarHost(snackbarHostState) { data ->
-                Snackbar(
-                    snackbarData = data,
-                    shape = MaterialTheme.shapes.large,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = LocalContentColor.current,
+            // 液态玻璃提示条：不再用 M3 不透明 Snackbar，改为复用 LiquidCard 的玻璃胶囊
+            // （折射环境光斑 + 模糊 + 背景亮度自适应文字/描边，与全站玻璃同源）。
+            // 触发逻辑（SnackbarHostState + 1.5s 自动 dismiss）保持不变。
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .fillMaxWidth()
                     // 底部悬浮标签栏占据下方约 80dp，提示条上移避免被遮
-                    modifier = Modifier.padding(bottom = 88.dp),
-                )
+                    .padding(bottom = 88.dp),
+            ) { data ->
+                GlassSnackbar(message = data.visuals.message)
             }
         },
         // 背景透明：透出录制层内的环境彩色光斑（玻璃效果的色彩来源）
@@ -238,6 +239,33 @@ fun MainScreen(
                 .padding(horizontal = 16.dp)
                 .fillMaxWidth(),
         )
+        }
+    }
+}
+
+/**
+ * 液态玻璃提示条：单行文案的玻璃胶囊。
+ *
+ * 复用 [LiquidCard] 的官方玻璃配方（drawBackdrop 折射环境光斑 + 模糊 + 折射 +
+ * 背景亮度自适应），全局圆角 [LiquidGlassTuning.cornerRadiusDp] 在矮条上自动封顶为胶囊；
+ * 文字用 [GlassText]，自动跟随背景黑白反转并带互补描边。宽度按内容自适应，水平居中。
+ */
+@Composable
+private fun GlassSnackbar(message: String) {
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
+        LiquidCard {
+            Row(
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GlassText(
+                    text = message,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
         }
     }
 }

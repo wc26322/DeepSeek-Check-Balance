@@ -569,7 +569,7 @@ private fun DailyUsageCard(
                 color = liquidSecondaryContentColor(),
             )
             Spacer(modifier = Modifier.height(10.dp))
-            // 时间维度 + 模型选择并排，奶糖胶囊锚点（浅蓝渐变底 + 渐变圆箭头）
+            // 时间维度 + 模型选择并排，玻璃胶囊锚点（高透底 + 高光描边 + 自适应圆箭头）
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -733,7 +733,28 @@ private fun DailyUsageCard(
     }
 }
 
-/** 紧凑版下拉框锚点：奶糖胶囊（浅蓝渐变底 + 渐变圆箭头），12dp 圆角与卡片呼应 */
+/**
+ * 玻璃皮肤：卡内控件统一的高透底 + 顶部高光 + 自适应细描边。
+ *
+ * 刻意不做 drawBackdrop 折射——控件位于 LiquidCard 内部，再叠一层 blur/colorControls
+ * 会与卡片玻璃双叠，导致小字发虚并多一层 RenderEffect；这里只用外观模拟玻璃材质。
+ * 观感依赖 LocalContentColor（卡片已按背景亮度下发黑白内容色），深浅背景下都保持可见。
+ */
+@Composable
+private fun glassFieldSkin(shape: RoundedCornerShape): Modifier {
+    val content = LocalContentColor.current
+    return Modifier
+        .clip(shape)
+        .background(content.copy(alpha = 0.06f))
+        .background(
+            Brush.verticalGradient(
+                colors = listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
+            )
+        )
+        .border(1.dp, content.copy(alpha = 0.20f), shape)
+}
+
+/** 紧凑版下拉框锚点：玻璃胶囊（高透底 + 高光描边 + 自适应圆箭头），12dp 圆角与卡片呼应 */
 @Composable
 private fun CompactDropdownAnchor(
     label: String,
@@ -745,21 +766,10 @@ private fun CompactDropdownAnchor(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = tween(150),
     )
-    val primary = MaterialTheme.colorScheme.primary
-    // 深色调 = 主题色向黑色收敛 18%（RGB 混合）
-    val deep = Color(
-        red = primary.red * 0.82f,
-        green = primary.green * 0.82f,
-        blue = primary.blue * 0.82f,
-    )
-    val pillBrush = Brush.linearGradient(
-        colors = listOf(primary.copy(alpha = 0.16f), primary.copy(alpha = 0.07f)),
-    )
+    val shape = RoundedCornerShape(12.dp)
+    val content = LocalContentColor.current
     Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(pillBrush)
-            .border(1.5.dp, primary.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+        modifier = modifier.then(glassFieldSkin(shape)),
     ) {
         Row(
             modifier = Modifier
@@ -781,11 +791,11 @@ private fun CompactDropdownAnchor(
                     maxLines = 1,
                 )
             }
-            // 渐变圆箭头（旋转 180° 表示展开）
+            // 自适应圆箭头（旋转 180° 表示展开）
             Box(
                 modifier = Modifier
                     .size(20.dp)
-                    .background(Brush.linearGradient(listOf(primary, deep)), CircleShape)
+                    .background(content.copy(alpha = 0.12f), CircleShape)
                     .graphicsLayer { rotationZ = arrowAngle },
                 contentAlignment = Alignment.Center,
             ) {
@@ -793,7 +803,7 @@ private fun CompactDropdownAnchor(
                     imageVector = Icons.Default.ArrowDropDown,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp),
-                    tint = Color.White,
+                    tint = content,
                 )
             }
         }
@@ -933,28 +943,19 @@ private fun CustomRangePicker(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DateField(label: String, value: String, onClick: () -> Unit) {
-    // 整个字段就是一个可点击胶囊：与下拉框同款奶糖风格（浅色渐变底 + 渐变圆箭头）
-    val primary = MaterialTheme.colorScheme.primary
-    val deep = Color(
-        red = primary.red * 0.82f,
-        green = primary.green * 0.82f,
-        blue = primary.blue * 0.82f,
-    )
-    val pillBrush = Brush.linearGradient(
-        colors = listOf(primary.copy(alpha = 0.16f), primary.copy(alpha = 0.07f)),
-    )
+    // 整个字段就是一个可点击胶囊：与下拉框同款玻璃皮肤（高透底 + 高光描边 + 自适应圆箭头）
+    val shape = RoundedCornerShape(12.dp)
+    val content = LocalContentColor.current
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0f),
-        border = BorderStroke(1.5.dp, primary.copy(alpha = 0.35f)),
+        shape = shape,
+        color = Color.Transparent,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(pillBrush),
+                .then(glassFieldSkin(shape)),
         ) {
             Row(
                 modifier = Modifier
@@ -981,14 +982,14 @@ private fun DateField(label: String, value: String, onClick: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .size(20.dp)
-                        .background(Brush.linearGradient(listOf(primary, deep)), CircleShape),
+                        .background(content.copy(alpha = 0.12f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Default.ArrowDropDown,
                         contentDescription = null,
                         modifier = Modifier.size(14.dp),
-                        tint = Color.White,
+                        tint = content,
                     )
                 }
             }

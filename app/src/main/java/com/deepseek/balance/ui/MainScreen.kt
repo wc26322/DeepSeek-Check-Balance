@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.layout.*
@@ -26,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.deepseek.balance.model.BalanceResponse
 import com.deepseek.balance.model.UsageData
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+
 
 // ============================================================================
 // MainScreen —— 仅负责「状态编排」。
@@ -69,21 +71,13 @@ fun MainScreen(
     // 下拉刷新状态（供 MD3 风格指示器读取下拉进度）
     val pullState = rememberPullToRefreshState()
 
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    // 数据一更新成功（dataUpdatedTick 变化）就弹提示，不等刷新指示器收回
+    // 刷新完成提示的显隐状态：数据一更新成功就在顶部栏下方就地弹出，不等刷新指示器收回
+    var refreshToastVisible by remember { mutableStateOf(false) }
     LaunchedEffect(dataUpdatedTick) {
         if (dataUpdatedTick > 0 && !settingsVisible) {
-            // showSnackbar 会挂起等待显示结束（Short=4s 超时），
-            // 放独立协程，主协程延迟 1.5s 后主动 dismiss 以缩短显示时长
-            scope.launch {
-                snackbarHostState.showSnackbar(
-                    message = "已显示最新数据",
-                    duration = SnackbarDuration.Short,
-                )
-            }
+            refreshToastVisible = true
             delay(1500)
-            snackbarHostState.currentSnackbarData?.dismiss()
+            refreshToastVisible = false
         }
     }
 
@@ -109,20 +103,7 @@ fun MainScreen(
     }
 
     Scaffold(
-        snackbarHost = {
-            // 液态玻璃提示条：不再用 M3 不透明 Snackbar，改为复用 LiquidCard 的玻璃胶囊
-            // （折射环境光斑 + 模糊 + 背景亮度自适应文字/描边，与全站玻璃同源）。
-            // 触发逻辑（SnackbarHostState + 1.5s 自动 dismiss）保持不变。
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    // 底部悬浮标签栏占据下方约 80dp，提示条上移避免被遮
-                    .padding(bottom = 88.dp),
-            ) { data ->
-                GlassSnackbar(message = data.visuals.message)
-            }
-        },
+
         // 背景透明：透出录制层内的环境彩色光斑（玻璃效果的色彩来源）
         containerColor = Color.Transparent,
     ) { innerPadding ->
@@ -239,6 +220,22 @@ fun MainScreen(
                 .padding(horizontal = 16.dp)
                 .fillMaxWidth(),
         )
+
+        // 刷新完成提示：顶部栏正下方就地淡入，贴住下拉动作发生处（不再从屏幕底部冒出）
+        AnimatedVisibility(
+            visible = refreshToastVisible,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                // 顶距 8 + 顶栏高 56 + 间隙 12 → 落在顶栏正下方、下拉指示器收回的位置
+                .padding(top = 76.dp),
+            enter = fadeIn(animationSpec = tween(220)) +
+                slideInVertically(animationSpec = tween(220)) { -it / 2 },
+            exit = fadeOut(animationSpec = tween(180)) +
+                slideOutVertically(animationSpec = tween(180)) { -it / 2 },
+        ) {
+            GlassSnackbar(message = "已显示最新数据")
+        }
         }
     }
 }
@@ -256,7 +253,7 @@ private fun GlassSnackbar(message: String) {
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
     ) {
-        LiquidCard {
+        LiquidCard(inheritContentColor = true) {
             Row(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,

@@ -70,6 +70,7 @@ internal val LocalGlassSamplingOrigin = staticCompositionLocalOf<GlassSamplingOr
 internal fun LiquidCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp? = null,
+    inheritContentColor: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val tuningState = LocalLiquidGlassTuningState.current
@@ -89,8 +90,13 @@ internal fun LiquidCard(
         darkTheme = darkTheme,
         hysteresis = remember { TextFlipHysteresis() },
     )
-    val contentColor = textColors.content
-    val secondaryContentColor = contentColor.copy(alpha = 0.8f)
+    // inheritContentColor=true（如瞬时提示条）：沿用外层 GlobalAdaptiveGlassTheme 已收敛的
+    // 全局配色，避免短命浮层每次新建都重演「首帧兜底→采样→稳定→渐变」，导致文字先白后黑。
+    val contentColor = if (inheritContentColor) LocalContentColor.current else textColors.content
+    val secondaryContentColor =
+        if (inheritContentColor) LocalLiquidSecondaryContentColor.current ?: contentColor.copy(alpha = 0.8f)
+        else contentColor.copy(alpha = 0.8f)
+    val outlineColor = if (inheritContentColor) LocalGlassOutlineColor.current else textColors.outline
     val outlineWidthDp = LocalLiquidGlassTuning.current.textOutlineWidthDp
 
     MaterialTheme(
@@ -106,7 +112,7 @@ internal fun LiquidCard(
         CompositionLocalProvider(
             LocalContentColor provides contentColor,
             LocalLiquidSecondaryContentColor provides secondaryContentColor,
-            LocalGlassOutlineColor provides textColors.outline,
+            LocalGlassOutlineColor provides outlineColor,
             LocalGlassOutlineWidth provides if (outlineWidthDp > 0f) outlineWidthDp.dp else null,
         ) {
             Column(
@@ -120,7 +126,14 @@ internal fun LiquidCard(
                             // vibrancy 与亮度自适应合并成一次 colorControls：vibrancy() 内部
                             // 就是 colorControls(saturation = 1.5f) 的同一张色彩矩阵，
                             // 合并后少一趟 RenderEffect 采样，观感不变。
-                            val adaptive = adaptiveState.response(t)
+                            // inheritContentColor=true（瞬时提示条）：玻璃提亮/对比/模糊也固定，
+                            // 不随局部亮度自适应（blur 取关闭自适应时的固定模糊 blurDp），
+                            // 避免提示条出现时模糊/提亮随采样值渐变，仅保留 lens 折射。
+                            val adaptive = if (inheritContentColor) {
+                                AdaptiveGlassResponse(brightness = 0f, contrast = 1f, blurDp = t.blurDp)
+                            } else {
+                                adaptiveState.response(t)
+                            }
                             colorControls(
                                 brightness = adaptive.brightness,
                                 contrast = adaptive.contrast,
